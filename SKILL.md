@@ -221,12 +221,15 @@ and only the user knows whether a week-old lease is dead.
 
 Before dispatching a review, reserve `review/round-<task>-<round>.md`
 in `STATE.md`. Record the exact path, covered tasks and commit range.
-Use the triggering task for a review-debt round. Give both agents
+Use the triggering task for a review-debt round. Give each participant
 that path. Never overwrite a round. On resume use the recorded path,
 including older `review/round-N.md` and combined reviews. If the path
 is missing from state, match the file header and history to the tasks
 and commits. Resolve any ambiguity before writing. Keep old files in
 place and continue with the next unused round for that task.
+Preserve recorded acceptance of historical tasks whose reviews
+predate verdict blocks. For any outstanding task, require a complete
+verdict before treating its review as finished.
 
 Within a round file, each finding has a stable ID
 (`R1-03`), a severity (`blocking` or `minor`), and a status: `open`,
@@ -433,9 +436,12 @@ item as unanswered.
    second execution loop. Fill gaps in `PLAN.md` and the task files
    with scope, paths, dependencies and executable acceptance criteria.
    Dry-run the checks at the applicable base.
-3. **Plan critic** (if reviewer configured). Spawn from
-   the reviewer entry; brief: read `PLAN.md` and `tasks/`, write
-   `review/plan.md` listing contradictions between plan and tasks,
+3. **Plan critic** (if reviewer configured). Lint tasks with the judge
+   first when configured (`resources/judge.md`). For each pass, record
+   its pass number and plan revision in `STATE.md`. Change the revision
+   when the plan or task specs change. Spawn from the reviewer entry.
+   Have the critic read `PLAN.md` and `tasks/`, append a section to
+   `review/plan.md` for that pass and revision, and list contradictions,
    acceptance criteria that could be read two ways, allowlist overlap,
    and criteria that cannot fail. Also ask for the degenerate
    cardinalities (0, 1 and 2 of every account, identity, member or
@@ -446,9 +452,10 @@ item as unanswered.
    every expected value and event sequence the task files prescribe,
    working from the rule as written rather than checking that the
    tests compile. In two consecutive runs, one of the overseer's
-   hand-derived expectations was wrong. Lint tasks with the judge first
-   when configured (`resources/judge.md`). Correct the specs, rerun
-   changed checks and retire the critic after any required recheck.
+   hand-derived expectations was wrong. Require a closing line even
+   for a clean pass, e.g. `critique complete — pass 2, revision 3, no
+   blockers`. Check it against state, then retire that critic. Correct
+   the specs and rerun changed checks before any required fresh pass.
 4. **Gate 1: user approves the plan.** Announce the gate (below).
    Record approval of this execution plan and its acceptance criteria
    before dispatch. Design approval alone does not cover them. Honor
@@ -501,10 +508,11 @@ and recovery, not an absence of failed HTTP requests.
 1. Read back every edited task file before dispatch. Confirm the edit
    landed. Use the driver's readiness and delivery checks.
 2. Confirm work started or finished. After any wait check the current
-   assignment's artifact first: Result and its commit, the assigned
-   round's closing verdict, or fresh verification output. A fast
-   finish can precede the first observed `working` state. Old output,
-   a status alone or an unrelated commit proves nothing.
+   assignment's artifact first. Look for Result and its commit, the
+   critic’s matching closing line, the assigned round's closing verdict
+   or fresh verification output. A fast finish can precede the first
+   observed `working` state. Old output, a status alone or an unrelated
+   commit proves nothing.
 3. If progress is missing, check the driver's diagnostics and bounded
    transcript. Respect a pending completion signal. Establish why
    work stopped before retrying. Never duplicate a running assignment.
@@ -611,8 +619,12 @@ deadlock. A debt-forced round keeps its whole-span scope.
    fresh reviewer finish the same file and range, keeping existing
    IDs and completing any partial block. Retire the reviewer after
    a complete round.
-2. Implementer addresses or rebuts each item in place, as a
-   `- response:` line in the Review file layout. A rebuttal is
+2. For combined and debt reviews, map each finding to its owning task
+   in `STATE.md`. If a fix affects an accepted task, reopen that task
+   and repeat steps 6–8 on the fix. Assign a fresh implementer under
+   the original scope if the owner retired. Give the shared review
+   file one writer at a time. Each implementer addresses or rebuts
+   its own items with `- response:` lines. A rebuttal is
    typed `evidence` (citation, test or repro) or `concern` (argument).
    After the replies, run the judge if configured (`resources/judge.md`).
    You own all later status edits. A concern stays `open`. Mark a
