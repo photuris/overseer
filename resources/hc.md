@@ -175,9 +175,11 @@ Spawn reviewer-family Codex sessions as `codex --no-daemon -s
 workspace-write -a never --add-dir ~/.cache/uv --add-dir
 ~/.local/share/uv --add-dir /tmp -c model_reasoning_effort=<x> --model
 <model>`: three such sessions ran with no prompts. That sandbox still
-blocks `sudo` (a Docker gate stays with the overseer; the verifier
-records it as NOT RUN) and `git worktree add` (a reviewer falls back to
-`git archive <sha> | tar -x -C /tmp/<dir>`); `uvx` needs the
+blocks `sudo` and `git worktree add`. For a blocked Docker check,
+record NOT RUN. If it is a required independent check, stop until
+the assigned role can run it safely. The overseer can run other
+gates. For a disposable source copy use
+`git archive <sha> | tar -x -C /tmp/<dir>`. `uvx` needs the
 `~/.local/share/uv` add-dir, else use `uv run --with <tool>`.
 
 ## Dispatch ritual
@@ -217,8 +219,9 @@ races eat first prompts on most harnesses. For each dispatch:
    without trusting", which a reviewer or critic does not need (seen
    in two consecutive runs). Under `-s workspace-write` it also
    cannot open sockets, so Go `httptest` suites fail before their
-   assertions. For high impact, stop until the reviewer can run the
-   mutation independently. Otherwise replay it yourself and record the gap.
+   assertions. Apply the same rule as for Docker. Stop for a required
+   independent mutation, including every high-impact replay. Otherwise
+   replay it yourself and record the gap.
 4. `prompt` the task-ready nudge. Confirm it took: `pane status`
    turns `working` (`pane wait --until working --timeout 60s`). hc's
    own `send` result carries a `started` field, but the driver does

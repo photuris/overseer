@@ -106,6 +106,8 @@ only after confirming the original work has stopped and remains
 incomplete. If ownership is uncertain, pause that task and resolve
 it first. Record any missing role in `STATE.md` and tell the user.
 
+Before retrying an assignment or running any checks, reassess unfinished tasks under Risk and review. For a legacy migration, for example, check the second critique, isolation, recovery plan and independent evidence due so far. If anything is missing, pause affected assignments. After confirming the base below, complete missing checks in workflow order and renew Gate 1 for material revisions before resuming. Preserve accepted history.
+
 Then check the base. `target:` in `STATE.md` names the intended integration branch. `base:` records its commit at the last Acceptance dry runs. Each task has its own starting commit, `BASE`. For an older ledger, recover the target from the plan and branch history. Resolve any ambiguity before proceeding.
 
 At every base check, including those required by local rules, fetch the named remote branch and resolve its updated tracking ref. For an explicitly local target, resolve its local ref directly (e.g. `refs/heads/feature`). A worktree's current branch may differ from the target. If a fetch or lookup fails, stop and resolve it before continuing. Never substitute a local copy for a missing remote branch.
@@ -478,9 +480,9 @@ item as unanswered.
 8. **Verify and accept.** When required, spawn a fresh verifier from
    the reviewer entry with just the task path and candidate diff.
    It runs Acceptance, any specified Smoke and required recovery drill.
-   It records the commit, output and pass/fail in Verification, then retires. Pause mutation
-   runs and implementers' suites during verification. On failure,
-   return the evidence to the implementer and repeat from step 6.
+   It records the commit, output and pass/fail in Verification, then
+   retires. Pause mutations and implementers' suites during verification.
+   On failure, return the evidence and repeat from step 6.
    Accept only when your checks, all applicable review and any
    required verification cover the same final commit. Integrate and
    check it as described below. Only then set `Status: accepted`,
@@ -490,8 +492,8 @@ item as unanswered.
    resume. Check the whole product against
    `PLAN.md`, run the full suite, append this run's `LESSONS` to
    `.overseer/LESSONS.md`, follow Lessons below and record readiness.
-   Report the evidence and each decision you made for the user, including adjudications, skipped
-   reviews, deviations and merge choices. Quote each rule you added
+   Report the evidence and each decision you made for the user,
+   including adjudications, skipped reviews, deviations and merge choices. Quote each rule you added
    to the local rules file. Announce the gate (below). Delete your
    lease only after the user accepts the result.
 
