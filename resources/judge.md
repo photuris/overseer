@@ -82,9 +82,9 @@ It parses only the task-file template in the skill. Act like this:
 - Any entry in `static` with `"ok": false`: fix the task file. These
   checks are deterministic (sections, order, `Allowed:`, every
   `Command:` has an `Expect:`, a numeric budget).
-- `judgments.needs_interpretation` above 0.5: the objective or spec
-  leaves a design decision to the implementer. Name the concrete
-  things that will exist.
+- For `judgments.needs_interpretation` above 0.5, clarify ambiguous
+  behavior, interfaces or proof. Leave internal design choices to the
+  implementer.
 - `judgments.scope_generic` above 0.5: `Out of scope` is boilerplate.
   Name the tempting adjacent work.
 - `acceptance.score` below 2.2, on a scale of 0 to 3: an `Expect:`

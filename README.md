@@ -1,9 +1,6 @@
 # overseer
 
-An Agent Skill for running a multi-agent coding workflow: one
-expensive, high-capability model plans, specifies, and reviews, while
-cheaper agents do the implementation work, coordinating through files
-instead of through the overseer as a message bus.
+Overseer is an Agent Skill for coordinating a coding team. The overseer sets the scope and checks the result. Implementers own local design, testing and debugging. Agents share a plan, task files and review findings in the repository.
 
 It runs in tmux, Herdr, or T3 Code, with Claude Code, Codex, or any
 agent that loads Agent Skills as the overseer.
@@ -16,7 +13,7 @@ pass". The skill is built around the ways that report is wrong.
 | What goes wrong | What the overseer does |
 |-----------------|------------------------|
 | The tests were not run, or not on the final code | It runs each acceptance command itself and puts the output in the task file. A transcript is not evidence. |
-| A new test passes with or without the change | Before work starts, it runs each acceptance command on the untouched code. A check that already passes there is a defect in the spec. For each new test, the implementer names a one-line change to the code that makes the test fail, and the reviewer replays it. |
+| A new test passes with or without the change | The overseer checks the starting behavior. The implementer demonstrates an assertion failure under a deliberate fault. During review, the reviewer independently tests the assertion. |
 | The agent built something beside what was asked | Each task lists the files it may change. A change outside the list is a review finding. |
 | The plan was wrong before any code existed | A plan critic reads the plan and the task files before you approve them. |
 | Review goes in circles | Each finding has an id and a status. A rebuttal needs evidence. The number of open blocking findings must fall each round, or the overseer stops the loop and decides. |
@@ -27,9 +24,13 @@ pass". The skill is built around the ways that report is wrong.
 The plan critic and the review rows need a reviewer in your profile.
 The example profiles have one.
 
-You decide at three points: you approve the plan, you settle a
-deadlock the overseer cannot settle, and you accept the result. The
-overseer decides everything else and tells you what it decided.
+You approve the execution plan, settle deadlocks the overseer cannot resolve and accept the result. Live changes need your explicit authorization for the change and target.
+
+## How risk affects a run
+
+A reversible local change with a known check gets a short brief and focused checks. Code review defaults on for substantial changes. Existing review requirements for production defects, new subsystems and accumulated work still apply. A bounded task can reuse the overseer's identical read-only result at integration when the commit, inputs and environment match. The final suite always runs.
+
+A one-line change can make a smoke test delete live data. The overseer evaluates side effects before running checks. High-impact work requires isolated tests, independent review and a fresh verifier who rehearses recovery. A second plan critique covers high-impact work and substantial revisions. Local rules can require more.
 
 ## Using Overseer with Superpowers
 
@@ -474,8 +475,7 @@ multiplexer-driver --version
 The skill never writes what it learns into its own files, so the pull
 stays clean. Each run
 appends its lessons to `.overseer/LESSONS.md` in the repository it
-worked on. When the same problem costs two runs, the overseer writes
-it as a rule in a file that is yours:
+worked on. Escaped defects are recorded with the check that missed them. Project problems belong in tests, automated checks or specialist guidance. Only coordination failures that recur across runs become shared rules in your file.
 
 ```
 ~/.config/overseer/rules.md          # Windows: %APPDATA%\overseer\rules.md

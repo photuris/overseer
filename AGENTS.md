@@ -74,7 +74,7 @@ edit one side without checking the others.
 
 A run never writes a lesson into this skill. It appends to
 `.overseer/LESSONS.md` in the repository it worked on, and promotes a
-repeated friction to the user's local rules file
+recurring coordination failure to the user's local rules file
 (`~/.config/overseer/rules.md`). A rule moves from that file into
 `SKILL.md` or `resources/spec-pitfalls.md` only by a commit here,
 written by hand: remove project names, client names, and run ids that

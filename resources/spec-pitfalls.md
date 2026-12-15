@@ -15,6 +15,7 @@ against every rule in them:
 | [Scope](#scope) | Always |
 | [What the spec must state](#what-the-spec-must-state) | The task adds a function, a queue or cache, stateful UI, a deferred action, user JSON, or platform-gated code or tests |
 | [Tests the spec asks for](#tests-the-spec-asks-for) | The task adds or changes a test |
+| [Side effects and recovery](#side-effects-and-recovery) | Any action can affect persistent data, a live service, a device or another user |
 | [Scripts you write](#scripts-you-write) | You supply an acceptance script, a smoke script, a probe test, or shell for a remote or privileged step |
 
 Most rules end with what happened when a run did not follow them.
@@ -80,11 +81,7 @@ that it is still in front of you then.
 
 ## What the spec must state
 
-- **For every new function the spec names, state three inputs and
-  what each yields.** The inputs are the empty input, the
-  whitespace-only input, and the duplicated input. Do this before the
-  critic sees the spec. *Seen:* in two consecutive runs, every
-  blocking critic finding was one of these left unsaid.
+- **Specify relevant boundary cases before critique.** For text and collections include empty, whitespace-only and duplicated inputs where meaningful. Give expected results for each.
 - **For an in-run queue or cache keyed by a shared identifier, list
   every exit path of the per-record function.** A shared identifier
   is, for example, a company GUID or an alert id. Include the early
@@ -182,6 +179,12 @@ that it is still in front of you then.
   cleanup before it creates anything.** A privileged resource is a
   database role, an admin connection, or a credential. *Seen:* one
   run left 14 roles with a known password on a local Postgres.
+
+## Side effects and recovery
+
+- Trace actual targets and writes before running anything, including at `BASE`. Use a disposable stack with synthetic data. Block live writes by default before navigation and verify the block. A dev URL, button label or dry-run flag alone proves nothing. If isolation fails, stop. This takes precedence over device and script instructions below.
+- For a delete dialog, capture the intended target and payload in isolation. Exercise cancel and assert zero mutation requests and unchanged state. Test confirmation only against disposable data. Keep live changes outside test commands. Require explicit user authorization for the change and target.
+- For high impact, put the failure point, recovery command and expected restored state in the task. Give the verifier a disposable fixture and checks for both success and interrupted execution. A rollback script alone proves nothing. For migrations compare exact identifiers, values, relationships and any promised order, including unaffected records. Reopen the restored data with the previous reader.
 
 ## Scripts you write
 

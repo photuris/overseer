@@ -217,7 +217,8 @@ races eat first prompts on most harnesses. For each dispatch:
    without trusting", which a reviewer or critic does not need (seen
    in two consecutive runs). Under `-s workspace-write` it also
    cannot open sockets, so Go `httptest` suites fail before their
-   assertions: plan to replay the reviewer's mutation yourself.
+   assertions. For high impact, stop until the reviewer can run the
+   mutation independently. Otherwise replay it yourself and record the gap.
 4. `prompt` the task-ready nudge. Confirm it took: `pane status`
    turns `working` (`pane wait --until working --timeout 60s`). hc's
    own `send` result carries a `started` field, but the driver does
