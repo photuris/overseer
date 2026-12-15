@@ -248,16 +248,25 @@ path (`git add .overseer`), never
 `git commit -a`: in a shared checkout `-a` sweeps an implementer's
 uncommitted work into your commit (seen in one run).
 
-Keep `STATE.md` current after every phase change. It is how you recover
-after context compaction and how the user checks progress remotely.
-Record Gate 1 approval, Gate 3 readiness and the start and end of
-each wait for the user as ISO 8601 timestamps with offsets. Delivery
-time runs from approval to readiness. Report human waits separately,
-counting overlapping intervals once. Per task keep the resolved
-models, first candidate Acceptance result (exclude the BASE dry
-run), review round count and cause of each retry (spec, implementation
-or environment). Preserve earlier results on retry. Mark missing
-historical data `unknown`.
+### Run measurements
+
+Update `STATE.md` at each phase change. Use `Role`, `Agent` and `Resolved Model` as roster table columns. Use the labels below on separate lines outside code fences. Record observed ISO 8601 times with offsets. Keep each gate label once. Delivery runs from initial approval to readiness. Log later approvals in the history. Record each human wait separately, including the final wait. Count overlapping intervals once.
+
+```text
+Planning: 2026-10-08T12:00:00Z to 2026-10-08T12:05:00Z
+Critique: 2026-10-08T12:05:00Z to 2026-10-08T12:07:00Z
+Human wait: 2026-10-08T12:07:00Z to 2026-10-08T12:10:00Z
+Gate 1 approved: 2026-10-08T12:10:00Z
+Agent w1 task 003 implementer model model-a: 2026-10-08T12:10:05Z to 2026-10-08T12:15:00Z
+Task 003 first candidate Acceptance: fail
+Task 003 retry 1: implementation
+Retries: 1
+Gate 3 ready: 2026-10-08T12:30:00Z
+```
+
+Record each measured phase interval under `Planning`, `Critique`, `Implementation`, `Review` or `Verification`. Use one `Agent` line per task assignment, including fixes. Use the actual start, finish, task ID with leading zeros, role (`implementer`, `reviewer` or `verifier`) and executed model. Use short IDs without spaces. Record run-wide critiques as phase intervals. Never invent a task for them.
+
+Record the first candidate's Acceptance once per task as `pass`, `fail` or `unknown`. Exclude the BASE dry run. Keep review round counts and earlier results. Number retries from 1 per task and use `spec`, `implementation`, `environment` or `unknown`. At close, write one run-wide `Retries` total. Use zero only for a confirmed count. Mark missing history `unknown` and omit unobserved intervals. If the run cost is known, record one total per currency, for example `Cost: 1.25 USD`.
 
 Never relay file content between agents through prompts. Terminal
 sessions truncate, relays burn your tokens on transport, and nothing
@@ -446,7 +455,10 @@ item as unanswered.
    dependencies, possible side effects and whether each check can
    catch the wrong result. Recompute prescribed outputs and event
    sequences. For collections check zero, one, many and overlapping
-   identities. Append findings to `review/plan.md`. Require a closing
+   identities. Append each pass to `review/plan.md` under a heading like
+   `# Plan critique, pass 2, revision 3`. Use `### P2-01: title` with
+   the actual pass and finding numbers. Follow it with
+   `- severity: blocking` or `- severity: minor`. Require a closing
    line such as `critique complete — pass 2, revision 3, no blockers`.
    Match it to state and retire the critic.
 
