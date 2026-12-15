@@ -217,12 +217,12 @@ races eat first prompts on most harnesses. For each dispatch:
    own `send` result carries a `started` field, but the driver does
    not expose it. Exit `7` from that wait means the prompt did not
    take, or the task finished inside one poll: check the artifact
-   first. Then `read` again: a dialog means answer it (step 3). No
-   dialog, and the input box holds the text you sent: it sits
+   for this assignment first. Then `read` again. Resolve any dialog
+   (step 3). If the input box holds the text you sent, it sits
    unsubmitted, so resubmit it with `hc keys <handle> enter` and
-   confirm `working`. Still not `working`: the dispatch failed —
-   `read` the transcript, fix the cause, and re-dispatch from the
-   top. Never assume a dispatch took.
+   check for work or fast completion again. If still uncertain,
+   inspect the transcript. Retry only after confirming the original
+   assignment is inactive and incomplete.
 
 Then follow the core skill's dispatch ritual.
 
@@ -299,12 +299,13 @@ window. Use it for probes, helpers, and anything the user need not
 watch.
 
 To label, get the overseer's own space and pass it as `--workspace`
-on each spawn you want shown:
+on each spawn you want shown. Replace `<implementer-argv...>` with
+the resolved implementer command and its arguments.
 
 ```bash
 hc get "$HC_TERMINAL_ID" --json | jq -r '.labels["herdr.space"]'
 multiplexer-driver --harness hc pane spawn --name impl-003 --cwd "$PWD" \
-  --workspace <space-id> -- claude --model opus
+  --workspace <space-id> -- <implementer-argv...>
 ```
 
 The `jq` prints `null` when your terminal has no space (it is not in
@@ -322,7 +323,7 @@ before you rely on it.
   open: `herdr-app do space.new --name <run>-review` makes a review
   space and prints its id; spawn the reviewer with that id. Create a
   space only when the user asks to see one. Without the window, name
-  the agents (`impl-003`, `review-r2`) and skip layout.
+  the agents (`impl-003`, `review-003-r2`) and skip layout.
 - A sub-agent an agent starts with `hc run` has that agent's terminal
   as its parent, and by default ends when the parent's program ends.
   Not an overseer concern; mentioned so a vanished child makes sense.
@@ -330,12 +331,13 @@ before you rely on it.
 ## Worktrees
 
 There is no `herdr worktree` here. Create each worktree with plain
-git, then spawn the implementer in it:
+git, then spawn the implementer in it. This example appends the
+Claude-specific ledger flag to a Claude roster command.
 
 ```bash
 git worktree add <path> -b task/003 main
 multiplexer-driver --harness hc pane spawn --name impl-003 --cwd <path> \
-  -- claude --model opus --add-dir <main>/.overseer
+  -- <implementer-argv...> --add-dir <main>/.overseer
 ```
 
 A gitignored ledger does not exist in a new worktree. Do not symlink

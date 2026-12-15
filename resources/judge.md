@@ -98,10 +98,14 @@ one file at a time and cannot see contradictions between files.
 ## 3. Review rounds (after the implementer responds)
 
 ```bash
-$OVERSEER_JUDGE review .overseer/runs/<run-id>/review/round-2.md
+$OVERSEER_JUDGE review .overseer/runs/<run-id>/review/round-003-2.md
 ```
 
-It parses only the Review file layout in the skill, and prints one
+Use the exact path in `STATE.md`, including for older and combined
+reviews. The reviewer creates each item as `open`. The implementer
+adds responses. The overseer checks them and updates the statuses.
+
+The judge parses only the Review file layout in the skill, and prints one
 JSON line per `### R<n>-<nn>:` item. This section needs
 `overseer-judge` 0.3.0 or later. Live verdict records carry the
 item's `status` from 0.3.2 on; on 0.3.0 and 0.3.1 no record has a
@@ -155,7 +159,8 @@ rule above still comes first. Then act like this:
   item has no `- status:` line and carries `missing_status`): read
   the item yourself.
 - `style_only` above 0.5: the finding is outside the reviewer brief.
-  Set it aside unless you disagree.
+  Check it yourself. If you agree it concerns only style, record
+  the reason and mark it `rebutted`. Otherwise handle it normally.
 - A response of kind `concern`: the item stays `open` (review loop
   rule 2). Kind `evidence`: check the citation yourself before you
   mark it `rebutted`. Kind `fixed`: verify by execution, as always.

@@ -123,14 +123,7 @@ this driver offers and record the real, resolved command in
 After every `spawn`, read the model from the agent's own banner and
 record it in the `STATE.md` roster.
 
-With the `overseer` launcher the roster is literal commands. A
-kind+model shorthand (seen twice: `claude-opus`) means the user set
-the variables by hand. Honor the intent:
-`multiplexer-driver --harness herdr pane spawn --name impl-003 --
-claude --model opus`, record the banner's model in the roster, and do
-not treat the unresolvable shorthand as "unset"; `overseer init`
-(README, install step 4) is the fix for next time. When the banner has
-scrolled off (seen in two runs), the pane's process shows the
+When the banner has scrolled off, the pane's process shows the
 resolved command line, e.g. `claude --model claude-opus-5`:
 
 ```bash
@@ -220,22 +213,18 @@ start` refuses a pane that still runs the old agent (`agent_pane_busy`).
 Startup dialogs (folder trust, update prompts, imports) and composer
 races eat first prompts on most harnesses. For each dispatch:
 
-1. `read` the target's recent output first — is a dialog sitting at
-   the prompt?
-2. `prompt` the task-ready nudge, waiting for idle with a generous
-   timeout.
-3. If the wait reports the prompt as stalled, or returns with the agent still
-   `idle`: `read` again. A dialog means answer it (see Dialogs). No dialog, and
-   the input box holds the text you sent: it is sitting unsubmitted, so
-   resubmit it (e.g. a bare Enter), wait briefly, confirm `status` now reads
-   `working`. Text in the input box that you did not send is usually the
-   agent's own greyed-out prompt suggestion, not typed input, and a plain-text
-   `read` cannot tell them apart. Read the pane with styling preserved (see
-   Dispatch). Dim text means the box is empty: do not press Enter on it and do
-   not spend a step clearing it. Still not `working`: the dispatch failed —
-   `read` the transcript, fix the cause (crashed agent, API error, wrong
-   working directory), and re-dispatch from the top. Never assume a dispatch
-   took.
+1. `read` the target first. Resolve any startup dialog and confirm
+   the agent is ready for input.
+2. Send the nudge once with `prompt`. Check for `working` as shown in
+   Dispatch. Check the current assignment's artifact before retrying.
+   A matching result can arrive before you see `working`.
+3. If the start is unconfirmed, `read` again. Resolve any dialog
+   (see Dialogs). Check the input box with styling preserved.
+   Dim text is a suggestion. Press Enter only on the unsubmitted
+   text you sent, then check again for work or completion.
+   If still uncertain, check for fast completion and read the
+   transcript. Fix the cause and retry only after confirming the
+   assignment is inactive and incomplete.
 
 Then follow the core skill's dispatch ritual.
 
@@ -261,7 +250,7 @@ input.
 `output` (`… | jq -r .output`).
 
 `prompt` only sends and submits — it does not wait. Confirm the
-dispatch took (ritual step 3), then wait in one bounded interval of the
+dispatch took (ritual step 2), then wait in one bounded interval of the
 health watch, with `pane wait` (native status, no patterns needed):
 
 ```bash
@@ -269,29 +258,30 @@ multiplexer-driver --harness herdr pane wait <handle> --until working --timeout 
 multiplexer-driver --harness herdr pane wait <handle> --timeout 12m   # idle or blocked
 ```
 
-Exit `7` from the first call means the prompt did not take: go back to
-ritual step 3. Exit `7` from the second is the health-check point:
-`read` the pane, judge it, check file progress, and wait again. A wait that ends prints the status
-JSON and exits 0 for `blocked` as well as `idle`, so check `.status`
-before treating it as done. A task that finishes within one poll
-(about half a second) can slip past the first wait; check the artifact
-before treating its exit `7` as a failed dispatch. Never
-wait straight for `idle` right after `prompt` — the agent is still idle
-in the instant before it starts, so that wait returns at once. Do not
-use raw Herdr's own `agent prompt --wait` or `agent wait`; the driver's
-wait behaves the same on every harness.
+After sending, wait for start before waiting for idle. An immediate
+idle can precede the agent reading the prompt. A fast finish can
+also slip between polls. On exit `7` from the first wait, check the
+artifact and use ritual step 3 if needed. On exit `7` from the
+second, read the pane and check progress before waiting again.
+Exit 0 can mean `blocked` or `idle`. Check the artifact and status.
+Use the driver's wait in place of raw Herdr's `agent prompt --wait`
+or `agent wait`.
 
 ## Topology
 
+Substitute the resolved implementer command and arguments for
+`<implementer-argv...>`. Run each command separately. Use the handle
+returned by the first command for both splits.
+
 ```bash
-h=$(multiplexer-driver --harness herdr pane spawn --name impl-003 -- claude --model opus | jq -r .handle)
-multiplexer-driver --harness herdr pane split "$h" --name impl-004 --direction right -- claude --model opus
-multiplexer-driver --harness herdr pane split "$h" --name impl-005 --direction down -- claude --model opus
+multiplexer-driver --harness herdr pane spawn --name impl-003 -- <implementer-argv...>
+multiplexer-driver --harness herdr pane split <handle> --name impl-004 --direction right -- <implementer-argv...>
+multiplexer-driver --harness herdr pane split <handle> --name impl-005 --direction down -- <implementer-argv...>
 ```
 
 - Give the reviewer its own `spawn` (own tab), never a `split` into an
   implementer's tab; the reviewer never shares.
-- Name agents by task: `impl-003`, `verify-003`, `review-r2`,
+- Name agents by task: `impl-003`, `verify-003`, `review-003-r2`,
   `critic`.
 - At every `STATE.md` update, report the same state to the sidebar so
   the user can read it without opening a pane — the driver tags
@@ -321,13 +311,15 @@ Another live session in the repo, another lease, or three or more
 concurrent implementers, means one Herdr worktree each, and you own
 the merge.
 
-Create each worktree from your own workspace, never from a path:
+Create each worktree from your own workspace, never from a path.
+For a native Claude roster entry, substitute its arguments including
+the model for `<implementer-args...>`. For wrappers see below.
 
 ```bash
 resp=$(herdr worktree create --workspace "$HERDR_WORKSPACE_ID" --branch task/003 --base main --no-focus)
 pane=$(echo "$resp" | jq -r .result.root_pane.pane_id)   # the new workspace's shell pane
 herdr agent start impl-003 --kind claude --pane "$pane" \
-  --timeout 60000 -- --model opus --add-dir "$PWD/.overseer"
+  --timeout 60000 -- <implementer-args...> --add-dir "$PWD/.overseer"
 ```
 
 The worktree opens as its own workspace; the implementer starts in
@@ -356,8 +348,7 @@ symlink cost manual prompt answers in two runs).
   `CLAUDE_CONFIG_DIR` and execs `claude`) must not be started with
   `herdr agent start --kind claude`: that launches bare `claude` with
   the wrong config directory. Start it as a raw command in the
-  worktree's root pane, `herdr pane run <pane> "claude-work --model
-  claude-opus-5-5 --add-dir <main>/.overseer"`, then poll `pane
+  worktree's root pane, `herdr pane run <pane> "<resolved wrapper command> --add-dir <main>/.overseer"`, then poll `pane
   status` until it reads `idle`; detection takes a few seconds. This
   carried 15 worktree implementers across two runs
   (2026-10-04 and 2026-10-28).

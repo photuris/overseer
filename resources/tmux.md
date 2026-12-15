@@ -163,22 +163,19 @@ read the agent's resolved command line (the `ps` snippet in Dispatch).
 Startup dialogs (folder trust, update prompts, imports) and composer
 races eat first prompts on most harnesses. For each dispatch:
 
-1. `read` the target's recent output first — is a dialog sitting at
-   the prompt?
-2. `prompt` the task-ready nudge, waiting for idle with a generous
-   timeout.
-3. If the wait reports the prompt as stalled, or returns with the agent still
-   `idle`: `read` again. A dialog means answer it (see Dispatch). No dialog,
-   and the input box holds the text you sent: it is sitting unsubmitted, so
-   resubmit it (e.g. a bare Enter), wait briefly, confirm `status` now reads
-   `working`. Text in the input box that you did not send is usually the
-   agent's own greyed-out prompt suggestion, not typed input, and a plain-text
-   `read` cannot tell them apart. Read the pane with styling preserved (see
-   Dispatch). Dim text means the box is empty: do not press Enter on it and do
-   not spend a step clearing it. Still not `working`: the dispatch failed —
-   `read` the transcript, fix the cause (crashed agent, API error, wrong
-   working directory), and re-dispatch from the top. Never assume a dispatch
-   took.
+1. `read` the target first. Resolve any startup dialog and confirm
+   the agent is ready for input.
+2. Send the nudge once with `prompt`. Check for `working` as shown in
+   Dispatch. Without patterns, use bounded reads for new agent output.
+   Check the current assignment's artifact before retrying.
+   A matching result can arrive before you see `working`.
+3. If the start is unconfirmed, `read` again. Resolve any dialog
+   (see Dispatch). Check the input box with styling preserved.
+   Dim text is a suggestion. Press Enter only on the unsubmitted
+   text you sent, then check again for work or completion.
+   If still uncertain, check for fast completion and read the
+   transcript. Fix the cause and retry only after confirming the
+   assignment is inactive and incomplete.
 
 Then follow the core skill's dispatch ritual.
 
@@ -197,17 +194,15 @@ multiplexer-driver --harness tmux pane wait %3 --until working --timeout 60s --p
 multiplexer-driver --harness tmux pane wait %3 --timeout 12m --patterns patterns.json   # idle or blocked
 ```
 
-Exit `7` from the second call is the health-check point: `read` the
-pane, judge it, and wait again. A wait that ends prints the status
-JSON and exits 0 for `blocked` as well as `idle`, so check `.status`
-before treating it as done. A task that finishes within one poll
-(about half a second) can slip past the first wait; check the artifact
-before treating its exit `7` as a failed dispatch. Never wait straight for `idle` right
-after `prompt` — the agent is still idle in the instant before it
-starts, so that wait returns at once. Without patterns, poll `read`
-instead. Answering a plain tmux dialog (a y/n, a bare Enter) also goes
-through `prompt` — tmux has no "reject while blocked" concept the way
-Herdr does, so there is no special case here.
+After sending, wait for start before waiting for idle. An immediate
+idle can precede the agent reading the prompt. A fast finish can
+also slip between polls. On exit `7` from the first wait, check the
+artifact and use ritual step 3 if needed. On exit `7` from the
+second, read the pane and check progress before waiting again.
+Exit 0 can mean `blocked` or `idle`. Check the artifact and status.
+Without patterns, use bounded reads. Answer a plain tmux dialog
+(y/n or bare Enter) through `prompt` as well. Check the dialog first
+because tmux accepts input while blocked.
 
 To tell a greyed-out prompt suggestion from typed input (dispatch
 ritual step 3), read with styling preserved. Text after `ESC[2m` is
@@ -281,10 +276,14 @@ never silently skip the human-in-the-loop announcement.
 
 ## Topology
 
+Substitute the resolved implementer command and arguments for
+`<implementer-argv...>`. Run each command separately. Use the handle
+returned by the first command for both splits.
+
 ```bash
-h=$(multiplexer-driver --harness tmux pane spawn --name impl-003 -- claude --model opus | jq -r .handle)
-multiplexer-driver --harness tmux pane split "$h" --name impl-004 --direction right -- claude --model opus
-multiplexer-driver --harness tmux pane split "$h" --name impl-005 --direction down -- claude --model opus
+multiplexer-driver --harness tmux pane spawn --name impl-003 -- <implementer-argv...>
+multiplexer-driver --harness tmux pane split <handle> --name impl-004 --direction right -- <implementer-argv...>
+multiplexer-driver --harness tmux pane split <handle> --name impl-005 --direction down -- <implementer-argv...>
 ```
 
 Give the reviewer its own `spawn`, never a `split` into an

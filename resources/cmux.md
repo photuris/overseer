@@ -217,20 +217,21 @@ heuristic status, lean on `read` more than `status`, and treat
 Startup dialogs (folder trust, update prompts, imports) and composer
 races eat first prompts on most harnesses. For each dispatch:
 
-1. `read` the target's recent output first — is a dialog sitting at
-   the prompt?
-2. `prompt` the task-ready nudge, waiting for idle with a generous
-   timeout.
-3. If the wait reports the agent still `idle`: `read` again. A dialog
-   means answer it (see Dialogs). Text in the input row that you sent
+1. `read` the target first. Resolve any startup dialog and confirm
+   the agent is ready for input.
+2. Send the nudge once with `prompt`. Check for `working` as shown in
+   Dispatch. Check the current assignment's artifact before retrying.
+   A matching result can arrive before you see `working`.
+3. If the start is unconfirmed, `read` again. A dialog means
+   answer it (see Dialogs). Text in the input row that you sent
    means the prompt sat unsubmitted, so press Enter with `cmux
    send-key --surface <handle> enter`, wait briefly, and confirm
    `working`. Text you did not send is the agent's greyed-out
    suggestion. cmux's plain-text read cannot mark it as dim (there is
-   no `--ansi` here), so never press Enter on it. Still not `working`:
-   the dispatch failed — `read` the transcript, fix the cause (crashed
-   agent, API error, wrong working directory), and re-dispatch from
-   the top. Never assume a dispatch took.
+   no `--ansi` here), so never press Enter on it.
+   If still uncertain, check for fast completion and read the
+   transcript. Fix the cause and retry only after confirming the
+   assignment is inactive and incomplete.
 
 Then follow the core skill's dispatch ritual.
 
@@ -254,7 +255,7 @@ text you did not send, assume it is the agent's suggestion unless the
 words are yours, and never press Enter on it.
 
 `prompt` only sends and submits — it does not wait. Confirm the
-dispatch took (ritual step 3), then wait in one bounded interval of
+dispatch took (ritual step 2), then wait in one bounded interval of
 the health watch. For an agent with cmux hooks:
 
 ```bash
@@ -270,16 +271,12 @@ multiplexer-driver --harness cmux pane wait <handle> --until working --timeout 6
 multiplexer-driver --harness cmux pane wait <handle> --timeout 12m --patterns patterns.json   # idle or blocked
 ```
 
-Exit `7` from the first call means the prompt did not take: go back to
-ritual step 3. Exit `7` from the second is the health-check point:
-`read` the pane, judge it, check file progress, and wait again. A wait
-that ends prints the status JSON and exits 0 for `blocked` as well as
-`idle`, so check `.status` before treating it as done. A task that
-finishes within one poll (about half a second) can slip past the first
-wait; check the artifact before treating its exit `7` as a failed
-dispatch. Never wait straight for `idle` right after `prompt` — the
-agent is still idle in the instant before it starts, so that wait
-returns at once.
+After sending, wait for start before waiting for idle. An immediate
+idle can precede the agent reading the prompt. A fast finish can
+also slip between polls. On exit `7` from the first wait, check the
+artifact and use ritual step 3 if needed. On exit `7` from the
+second, read the pane and check progress before waiting again.
+Exit 0 can mean `blocked` or `idle`. Check the artifact and status.
 
 ## Dialogs
 
@@ -407,18 +404,19 @@ Respond in that file.
 ## Topology
 
 Issue each command bare, with no `h=$(...)` capture: the auto-mode
-allow rules match a bare command only.
+allow rules match a bare command only. Replace `<implementer-argv...>`
+with the resolved implementer command and its arguments.
 
 ```bash
-multiplexer-driver --harness cmux pane spawn --name impl-003 --cwd "$PWD" -- claude --model sonnet
+multiplexer-driver --harness cmux pane spawn --name impl-003 --cwd "$PWD" -- <implementer-argv...>
 # prints {"handle":"<uuid>","started":true}; copy <uuid> below
-multiplexer-driver --harness cmux pane split <uuid> --name impl-004 --direction right --cwd "$PWD" -- claude --model sonnet
-multiplexer-driver --harness cmux pane split <uuid> --name impl-005 --direction down --cwd "$PWD" -- claude --model sonnet
+multiplexer-driver --harness cmux pane split <uuid> --name impl-004 --direction right --cwd "$PWD" -- <implementer-argv...>
+multiplexer-driver --harness cmux pane split <uuid> --name impl-005 --direction down --cwd "$PWD" -- <implementer-argv...>
 ```
 
 - Give the reviewer its own `spawn` (own workspace), never a `split`
   into an implementer's; the reviewer never shares.
-- Name agents by task: `impl-003`, `verify-003`, `review-r2`,
+- Name agents by task: `impl-003`, `verify-003`, `review-003-r2`,
   `critic`.
 - At every `STATE.md` update, report task and phase to the sidebar so
   the user can read it without opening a surface. The workspace id is

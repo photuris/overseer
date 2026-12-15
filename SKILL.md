@@ -101,11 +101,12 @@ first read the local rules file again (under Lessons), because
 compaction drops it from your context. Read `resources/spec-pitfalls.md`
 again before you write or change a task file. Then
 re-verify the roster before dispatching anything. `list()` live agents
-and compare against the roster recorded in `STATE.md`. Rebuild every
-missing agent — the reviewer too, not just whichever agent the next
-task forces you to rebuild. If you proceed without one, say so
-explicitly, in `STATE.md` and to the user. A silently vanished
-reviewer is how review lapses for a dozen tasks unnoticed.
+and compare them with `STATE.md`. Match outstanding work to its
+task, checkout, commit and artifacts before sending anything. Leave
+retired agents alone. Recover missing agents, including reviewers,
+only after confirming the original work has stopped and remains
+incomplete. If ownership is uncertain, pause that task and resolve
+it first. Record any missing role in `STATE.md` and tell the user.
 
 Then check the base. `base:` in `STATE.md` is the target-branch commit
 of your last Acceptance dry runs. It is not a task's `BASE`, which is
@@ -145,15 +146,14 @@ review is mandatory — not your call — for any of:
   round reviews the whole span since `last reviewed:`, not just the
   latest diff. Trivial edits you made directly don't count.
 
-The verifier is gated the other way: mandatory for any task whose spec
-carries a smoke command (UI, network, device, cross-process behavior)
-or that meets the new-subsystem definition above; skipped for
-everything else.
-Running a verifier on a five-line task is pure overhead.
+With a reviewer configured, run a fresh verifier for any task with a
+smoke command (UI, network, device, cross-process behavior) or new
+subsystem scope as defined above. Skip it for other tasks. If the
+roster lacks a reviewer, run any prescribed smoke yourself and
+disclose the missing independent checks.
 
-The plan critic runs once per run, before Gate 1, when a reviewer is
-configured. It found blocking defects before any code in five
-consecutive runs, so it is not optional.
+The plan critic is mandatory before Gate 1 when a reviewer is
+configured. Run one pass plus any recheck required by local rules.
 
 Trivial mechanical edits (typos, version bumps, one-line config, docs
 you author) you make directly — spawning an implementer for a typo
@@ -184,7 +184,7 @@ Respond in that file."
     tasks/NNN-slug.md  # one per task: spec, acceptance, status, result,
                        #   verification output
     review/plan.md     # plan-critic findings, before Gate 1
-    review/round-N.md  # reviewer findings, per-item
+    review/round-003-1.md  # task 003, round 1, findings and replies
 ```
 
 The run id is `<date>-<slug>`, chosen with the user at the start of
@@ -219,7 +219,16 @@ is the only signal. The lease's age is its modification time. Report
 it; never judge it. A run waiting at a gate for a day is still live,
 and only the user knows whether a week-old lease is dead.
 
-Review findings are individually addressable items with a stable ID
+Before dispatching a review, reserve `review/round-<task>-<round>.md`
+in `STATE.md`. Record the exact path, covered tasks and commit range.
+Use the triggering task for a review-debt round. Give both agents
+that path. Never overwrite a round. On resume use the recorded path,
+including older `review/round-N.md` and combined reviews. If the path
+is missing from state, match the file header and history to the tasks
+and commits. Resolve any ambiguity before writing. Keep old files in
+place and continue with the next unused round for that task.
+
+Within a round file, each finding has a stable ID
 (`R1-03`), a severity (`blocking` or `minor`), and a status: `open`,
 `agreed`, `rebutted`, `deadlocked`, `resolved`. Rebuttals are appended
 under the item they answer, in the layout under Review file. One
@@ -247,6 +256,14 @@ uncommitted work into your commit (seen in one run).
 
 Keep `STATE.md` current after every phase change. It is how you recover
 after context compaction and how the user checks progress remotely.
+Record Gate 1 approval, Gate 3 readiness and the start and end of
+each wait for the user as ISO 8601 timestamps with offsets. Delivery
+time runs from approval to readiness. Report human waits separately,
+counting overlapping intervals once. Per task keep the resolved
+models, first candidate Acceptance result (exclude the BASE dry
+run), review round count and cause of each retry (spec, implementation
+or environment). Preserve earlier results on retry. Mark missing
+historical data `unknown`.
 
 Never relay file content between agents through prompts. Terminal
 sessions truncate, relays burn your tokens on transport, and nothing
@@ -302,8 +319,10 @@ mutated code (two consecutive runs, 2026-10).
 
 Write `Acceptance` before spawning the implementer, never after.
 `BASE` is the commit a task starts from. Run every Acceptance command
-yourself at `BASE`, in the checkout the implementer will use, before
-dispatch. These rules apply to every task:
+yourself at `BASE` before dispatch. If the harness creates the
+checkout at dispatch, use a clean copy of that same commit. Confirm
+the implementer's recorded `BASE` matches. These rules apply to every
+task:
 
 - Each command's `Expect:` line says whether the command must fail at
   `BASE` (a change check) or pass at `BASE` (a guard, e.g. the full
@@ -408,11 +427,12 @@ item as unanswered.
    protocol). Then read the local rules file (under Lessons), if it
    exists.
 2. **Recon and plan.** Read `resources/spec-pitfalls.md` first.
-   Explore the repo cheaply yourself (this is
-   reading, not implementing). Write `PLAN.md`: task breakdown, each
-   task with explicit file paths and acceptance criteria concrete
-   enough for a less capable model. No ambiguity — implementers execute
-   specs, they do not interpret intent. Write the task files now.
+   Reuse an existing design and plan. When the user chooses Overseer,
+   you alone control this run's dispatch, review and integration.
+   Reconcile existing assignments before taking over. Skip any
+   second execution loop. Fill gaps in `PLAN.md` and the task files
+   with scope, paths, dependencies and executable acceptance criteria.
+   Dry-run the checks at the applicable base.
 3. **Plan critic** (if reviewer configured). Spawn from
    the reviewer entry; brief: read `PLAN.md` and `tasks/`, write
    `review/plan.md` listing contradictions between plan and tasks,
@@ -426,42 +446,46 @@ item as unanswered.
    every expected value and event sequence the task files prescribe,
    working from the rule as written rather than checking that the
    tests compile. In two consecutive runs, one of the overseer's
-   hand-derived expectations was wrong. Fix the spec, then retire it. With
-   a judge on the roster, lint each task file with it first
-   (`resources/judge.md`). The critic then starts from cleaner specs.
-4. **Gate 1: user approves the plan.** Do not spawn implementers
-   before approval. Announce the gate (below).
+   hand-derived expectations was wrong. Lint tasks with the judge first
+   when configured (`resources/judge.md`). Correct the specs, rerun
+   changed checks and retire the critic after any required recheck.
+4. **Gate 1: user approves the plan.** Announce the gate (below).
+   Record approval of this execution plan and its acceptance criteria
+   before dispatch. Design approval alone does not cover them. Honor
+   prior approval of the same plan. Get approval for material changes.
 5. **Set up your agent layout**, if your harness has one (below),
    launch implementers, assign one task file each using the dispatch
    ritual.
-6. **Wait, verify, iterate.** Wait in bounded intervals with a health
-   check between (see "Implementer health watch"). Completion is an
-   artifact, not a status: the task file has a `Result` section and
-   `git log` shows the task's commit. Then verify it yourself by
-   execution: run the `Acceptance` command in a fresh session, paste
-   the captured output under `Verification`. Never accept "tests pass"
-   from a transcript. Output matches `Expect` (and the verifier
-   passed, when gated in): set `Status: accepted`, update `STATE.md`,
-   retire the implementer session. Otherwise the task goes back to
-   the implementer with the captured output as the defect report.
-7. **Verifier** (when gated in). Spawn from the reviewer entry in a
-   fresh session; brief: the task file path and the diff, nothing
-   else. It runs `Acceptance` and `Smoke`, writes pass/fail with
-   output under `Verification`, and retires. A fail goes back to the
-   implementer as a spec-referenced defect. Run the verifier after the
-   reviewer's mutation pass, never alongside it, and keep implementers'
-   suites off the box while it runs. Under shared load, timeouts and
-   timing checks fail spuriously; three runs paid for re-runs.
-8. **Review rounds** (if reviewer enabled), per the loop below.
+6. **Check the candidate.** Use the driver's bounded wait or
+   completion signal and health checks. Require a completed Result
+   and the matching task commit. Run Acceptance yourself in a fresh
+   shell at that commit. Append the commit and captured output to
+   Verification. Compare it with Expect. Return failures to the
+   implementer with the evidence. Keep the implementer available
+   through review and verification.
+7. **Review.** When required or enabled, follow the Review loop.
+   Finish the mutation pass and settle findings before verification.
+   A changed commit returns to step 6, including after a verifier
+   failure. Review the fix as specified below, including the narrow
+   replay exception. Keep earlier evidence tied to its own commit.
+8. **Verify and accept.** When required, spawn a fresh verifier from
+   the reviewer entry with just the task path and candidate diff.
+   It runs Acceptance and any specified Smoke, appends the commit,
+   output and pass/fail to Verification, then retires. Pause mutation
+   runs and implementers' suites during verification. On failure,
+   return the evidence to the implementer and repeat from step 6.
+   Accept only when your checks, all applicable review and any
+   required verification cover the same final commit. Set
+   `Status: accepted`, update `STATE.md`, then retire the implementer.
 9. **Gate 3: final acceptance.** Repeat the base check from On
    resume. Check the whole product against
    `PLAN.md`, run the full suite, append this run's `LESSONS` to
    `.overseer/LESSONS.md`, promote any repeated friction (under
-   Lessons), delete your lease, and report to the user
-   with evidence. The report lists each decision you made for the
-   user: an adjudication, a review you skipped, a deviation you
-   accepted, a merge choice. It also quotes each rule you added to
-   the local rules file. Announce the gate (below).
+   Lessons), and record readiness. Report the evidence and each
+   decision you made for the user, including adjudications, skipped
+   reviews, deviations and merge choices. Quote each rule you added
+   to the local rules file. Announce the gate (below). Delete your
+   lease only after the user accepts the result.
 
 ## Verification evidence
 
@@ -474,22 +498,16 @@ and recovery, not an absence of failed HTTP requests.
 
 ## Dispatch ritual
 
-Follow your driver's dispatch ritual: how to confirm the agent is
-ready, how to deliver the task, and how to confirm the task took.
-Never assume a dispatch took. Then, for every dispatch:
-
-1. After editing a task file, read the task file back and confirm the
-   edit landed before sending the nudge (twice in one run a
-   scripted replace failed after the nudge went out and the
-   implementer read the old spec).
-2. After any wait returns, check the artifact before the status: task
-   file `Status`/`Result`, then `git log -1`. A `done` status with an
-   untouched task file is not completion (rate-limit backoff and API
-   errors both produce it).
-3. A wait that times out, or returns without artifact progress: ask
-   your driver for whatever diagnostic it offers, then read the
-   transcript. Find the cause before re-dispatching; a re-prompt on
-   top of an unread error repeats it.
+1. Read back every edited task file before dispatch. Confirm the edit
+   landed. Use the driver's readiness and delivery checks.
+2. Confirm work started or finished. After any wait check the current
+   assignment's artifact first: Result and its commit, the assigned
+   round's closing verdict, or fresh verification output. A fast
+   finish can precede the first observed `working` state. Old output,
+   a status alone or an unrelated commit proves nothing.
+3. If progress is missing, check the driver's diagnostics and bounded
+   transcript. Respect a pending completion signal. Establish why
+   work stopped before retrying. Never duplicate a running assignment.
 
 ## Isolation and layout
 
@@ -528,7 +546,8 @@ multilingual token salad, while `status` still reads `working` and
 the token counter keeps climbing. Status fields detect stalls, not
 madness; only transcript content does.
 
-- **Watch.** Never block one long blind wait. Wait in bounded
+- **Watch.** On a driver with completion notifications, follow its
+  wake and diagnostic rules. Otherwise wait in bounded
   intervals (10–15 minutes); on every expiry — and on every wait that
   fires — `read` the last ~30 lines of output and check progress
   (owned-path file mtimes, task-file status). Judge the content:
@@ -585,20 +604,22 @@ new item that cites the old id. A second full read of code that
 round 1 passed raises new items, and step 5 then reads them as a
 deadlock. A debt-forced round keeps its whole-span scope.
 
-1. Reviewer writes per-item findings to `review/round-N.md` and ends
-   the file with the verdict block. A round file with no `verdict:`
-   line is an unfinished review, never a pass: a reviewer that stopped
-   after the title leaves the same file as one that found nothing.
-   Treat it as a wait that returned without its artifact (Dispatch
-   ritual, step 3).
+1. The reviewer opens each item as `open` in the assigned file and ends
+   the file with the verdict block. A missing or truncated block
+   means an unfinished review. Follow Dispatch ritual step 3. Preserve
+   partial findings. Once the original attempt has stopped, have a
+   fresh reviewer finish the same file and range, keeping existing
+   IDs and completing any partial block. Retire the reviewer after
+   a complete round.
 2. Implementer addresses or rebuts each item in place, as a
    `- response:` line in the Review file layout. A rebuttal is
-   typed `evidence` (a code citation, a test, a repro) or `concern`
-   (an argument). Only an evidence rebuttal can move an item to
-   `rebutted`; a concern leaves it `open` for the next round. With a
-   judge on the roster, run it on the round file once the implementer
-   is done (`resources/judge.md`). It types each response and flags
-   items that got none.
+   typed `evidence` (citation, test or repro) or `concern` (argument).
+   After the replies, run the judge if configured (`resources/judge.md`).
+   You own all later status edits. A concern stays `open`. Mark a
+   verified evidence rebuttal `rebutted` and an acknowledged defect
+   `agreed`. Mark a fix `resolved` only after execution and reviewer
+   confirmation or the allowed replay. Keep the original verdict.
+   Reference findings by round path and ID across tasks.
 3. An item may be rebutted at most twice: once in the round it first
    appeared, once in the round after. A third response is not a
    rebuttal; the item goes to adjudication.
@@ -606,11 +627,17 @@ deadlock. A debt-forced round keeps its whole-span scope.
    the item's first rebuttal must produce a runnable check — a test
    or repro script — before it gets another round. Evidence beats
    argument.
-5. The count of `blocking` items still open must strictly decrease
-   from one round to the next. If it does not, the round is
-   deadlocked: stop the loop and adjudicate.
-6. Still deadlocked: you adjudicate on the evidence. Escalate to the
-   user only for preference or scope calls, or genuine uncertainty.
+5. After each round count outstanding blockers, including agreed
+   fixes awaiting proof. Count a failed fix and the original finding
+   it cites once. From round 2, if blockers remain and the count
+   fails to decrease, stop the loop. Mark items sent to adjudication
+   `deadlocked`.
+6. Adjudicate on evidence. Record the decision and update each status.
+   Escalate preference, scope or genuine uncertainty to the user.
+   Close review only when every item is resolved or rebutted and
+   the final diff has been checked. Advance `last reviewed:` in
+   `STATE.md` only through contiguous reviewer coverage. A replay
+   leaves that cursor at the previous reviewed commit.
 
 You may verify a small fix by replaying the reviewer's reproduction
 instead of running a new round. All of these must hold: the finding
@@ -631,12 +658,10 @@ recorded. Print the diff of every replay mutation and check it is
 non-empty before the run: a `sed` that matches nothing (a call that
 spans two lines, a guessed variable name) leaves the code unmutated,
 and the passing run proves nothing (three misses in one run).
-Record the captured
-output in the task's `Verification` as "verified by overseer,
-round-N repro", and set the item's `- status:` to `resolved` in the
-round file (add no other line to the round file). `last reviewed:`
-in `STATE.md` does not advance past the fix, so the next review
-round covers it. Anything larger, or a fix touching code the finding
+Record the captured output in the task's `Verification` as
+"verified by overseer, round-N repro" and set the item's `- status:`
+to `resolved` in the round file. Include the fix in the next review
+round. Anything larger, or a fix touching code the finding
 did not name, goes back to the reviewer. This replays the reviewer's
 own check; it is not the overseer reviewing its own work, so it does
 not contradict the red flag about substituting for the reviewer.
@@ -697,8 +722,7 @@ replaced them; that is the loop this section closes.
   acceptance command yourself and pasting the output.
 - Treating `status` (`done`, `idle`) as completion when the task file
   has no `Result` or `git log` shows no commit.
-- Trusting a dispatch without confirming `status` flips to `working`
-  afterward.
+- Trusting a dispatch without evidence of work or a matching artifact.
 - Pressing Enter on input-box text you did not send. It may be the
   agent's greyed-out suggestion. Read with styling preserved first.
 - Reviewer sharing space (tab, pane, session) with an implementer, on

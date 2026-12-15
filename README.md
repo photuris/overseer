@@ -31,6 +31,18 @@ You decide at three points: you approve the plan, you settle a
 deadlock the overseer cannot settle, and you accept the result. The
 overseer decides everything else and tells you what it decided.
 
+## Using Overseer with Superpowers
+
+Use Superpowers for the design and plan. When you choose Overseer
+for execution, give it those files and let it manage all assignments,
+reviews and integration. Skip the separate Superpowers execution loop.
+Overseer fills in missing checks and asks you to approve the execution
+plan before dispatch. An existing approval of that plan carries over.
+
+The overseer checks each task commit, completes any review and then
+runs any required independent verification. A fix starts those checks
+again on the new commit. The implementer retires after acceptance.
+
 ## What a run leaves behind
 
 A run writes one folder in your repository. Git ignores it by
@@ -49,8 +61,13 @@ are made up; the layout and the formats are the real ones.
     tasks/001-limiter-core.md        spec, acceptance, result, proof
     tasks/002-limiter-config.md
     review/plan.md                   the plan critic's findings
-    review/round-1.md                review findings and replies
+    review/round-001-1.md            task 001, round 1 and replies
 ```
+
+The run state records each review's path and commit range. Older
+round names and reviews covering multiple tasks remain valid. The
+overseer records time from plan approval to readiness for final
+acceptance, human waits, first check results and reasons for rework.
 
 A task file is the whole contract with an implementer. This is part
 of one after the task was accepted:
@@ -72,9 +89,12 @@ $ uv run pytest tests/test_limiter.py -q
 12 passed in 0.41s
 ```
 
-A review round is a list of findings that each get a reply:
+The reviewer records the original verdict. The overseer updates each
+finding as replies and checks come in.
 
 ```markdown
+# Task 001, round 1
+
 ### R1-01: Limiter ignores the burst setting
 
 - file: src/limiter.py
