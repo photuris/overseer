@@ -108,15 +108,11 @@ only after confirming the original work has stopped and remains
 incomplete. If ownership is uncertain, pause that task and resolve
 it first. Record any missing role in `STATE.md` and tell the user.
 
-Then check the base. `base:` in `STATE.md` is the target-branch commit
-of your last Acceptance dry runs. It is not a task's `BASE`, which is
-the commit that one task started from. Fetch, and list the files that
-changed on the target branch since then (`git diff --name-only
-<base>..origin/<branch>`). A changed file in an unaccepted task's
-`Allowed` or `Read-only` list makes that spec stale. Repeat its
-Acceptance dry run at the new commit before you dispatch it, then set
-`base:` to the new commit. A plan that waited two days at a gate
-describes a branch that another run may have merged into.
+Then check the base. `target:` in `STATE.md` names the intended integration branch. `base:` records its commit at the last Acceptance dry runs. Each task has its own starting commit, `BASE`. For an older ledger, recover the target from the plan and branch history. Resolve any ambiguity before proceeding.
+
+At every base check, including those required by local rules, fetch the named remote branch and resolve its updated tracking ref. For an explicitly local target, resolve its local ref directly (e.g. `refs/heads/feature`). A worktree's current branch may differ from the target. If a fetch or lookup fails, stop and resolve it before continuing. Never substitute a local copy for a missing remote branch.
+
+List changed files with `git diff --name-only <base>..<resolved-commit> --`. For every unaccepted task whose `Allowed` or `Read-only` files changed, repeat its Acceptance dry run at that commit before dispatch. Advance `base:` only after all affected tasks have been checked.
 
 ## Roles
 
@@ -180,7 +176,7 @@ Respond in that file."
     PLAN.md            # the approved plan
     STATE.md           # run state: roster (role -> agent name, model),
                        #   tasks, statuses, last reviewed: <commit>,
-                       #   base: <commit>, degradations, open items
+                       #   target: <ref>, base: <commit>, degradations, open items
     tasks/NNN-slug.md  # one per task: spec, acceptance, status, result,
                        #   verification output
     review/plan.md     # plan-critic findings, before Gate 1
@@ -435,7 +431,8 @@ item as unanswered.
    Reconcile existing assignments before taking over. Skip any
    second execution loop. Fill gaps in `PLAN.md` and the task files
    with scope, paths, dependencies and executable acceptance criteria.
-   Dry-run the checks at the applicable base.
+   Record the target ref and initial base commit in `STATE.md` and
+   dry-run the checks at that base (see On resume).
 3. **Plan critic** (if reviewer configured). Lint tasks with the judge
    first when configured (`resources/judge.md`). For each pass, record
    its pass number and plan revision in `STATE.md`. Change the revision
