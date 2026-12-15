@@ -130,6 +130,8 @@ that it is still in front of you then.
   that branch.** An OR is a filter, a posture rule, or a permission. A
   row that also satisfies another branch masks the removal of the
   branch under test.
+- **Test collection rules with mixed inputs.** Isolate each `all`, `any` or `none` condition and let a later element decide the result. For example, give a record one valid prerequisite followed by a missing one. A single element hides a check that stops at the first item.
+- **When a filter must preserve input order, keep two survivors in unsorted order.** Assert their exact sequence so an accidental sort fails.
 - **Make a toggle test turn the control on from off, not only off
   from on.** *Seen:* four vacuous tests across two runs.
 - **Assert the value the rule requires, not that a value changed.**
