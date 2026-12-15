@@ -160,6 +160,12 @@ read the agent's resolved command line (the `ps` snippet in Dispatch).
 
 ## Dispatch ritual
 
+For several agents, send all ready nudges before a blocking wait.
+Use the waits below for one agent. With several, cap each wait at
+15 seconds, rotate handles and check all artifacts between waits.
+Keep the original 60-second start deadline and 12-minute health
+interval per handle. Apply timeout recovery only at its deadline.
+
 Startup dialogs (folder trust, update prompts, imports) and composer
 races eat first prompts on most harnesses. For each dispatch:
 
@@ -248,8 +254,8 @@ multiplexer-driver --harness tmux pane list \
 ```
 
 This sees one tmux server. An overseer in another harness shows up
-only as a lease in `.overseer/active/`; read that too before two
-implementers share the main checkout.
+only as a lease in `.overseer/active/`. Check both before letting
+a lone writer use your checkout. Isolate concurrent writers.
 
 ## Interrupt
 
@@ -276,14 +282,17 @@ never silently skip the human-in-the-loop announcement.
 
 ## Topology
 
-Substitute the resolved implementer command and arguments for
-`<implementer-argv...>`. Run each command separately. Use the handle
-returned by the first command for both splits.
+Create a worktree per concurrent writer at the integrated commit.
+Pass the absolute ledger path in each nudge. Give the roster command
+access to it (for Claude, append `--add-dir <main>/.overseer`).
+Replace each argv placeholder with the resolved command and arguments.
+Use the handle returned by the first spawn for the split.
 
 ```bash
-multiplexer-driver --harness tmux pane spawn --name impl-003 -- <implementer-argv...>
-multiplexer-driver --harness tmux pane split <handle> --name impl-004 --direction right -- <implementer-argv...>
-multiplexer-driver --harness tmux pane split <handle> --name impl-005 --direction down -- <implementer-argv...>
+git worktree add <tree-003> -b <run-id>/003 <integrated-sha>
+git worktree add <tree-004> -b <run-id>/004 <integrated-sha>
+multiplexer-driver --harness tmux pane spawn --name impl-003 --cwd <tree-003> -- <implementer-argv...>
+multiplexer-driver --harness tmux pane split <handle> --name impl-004 --direction right --cwd <tree-004> -- <implementer-argv...>
 ```
 
 Give the reviewer its own `spawn`, never a `split` into an

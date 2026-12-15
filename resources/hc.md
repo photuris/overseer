@@ -182,6 +182,12 @@ records it as NOT RUN) and `git worktree add` (a reviewer falls back to
 
 ## Dispatch ritual
 
+For several agents, send all ready nudges before a blocking wait.
+Use the waits below for one agent. With several, cap each wait at
+15 seconds, rotate handles and check all artifacts between waits.
+Keep the original 60-second start deadline and 12-minute health
+interval per handle. Apply timeout recovery only at its deadline.
+
 Startup dialogs (folder trust, update prompts, imports) and composer
 races eat first prompts on most harnesses. For each dispatch:
 
@@ -335,7 +341,7 @@ git, then spawn the implementer in it. This example appends the
 Claude-specific ledger flag to a Claude roster command.
 
 ```bash
-git worktree add <path> -b task/003 main
+git worktree add <path> -b <run-id>/003 <integrated-sha>
 multiplexer-driver --harness hc pane spawn --name impl-003 --cwd <path> \
   -- <implementer-argv...> --add-dir <main>/.overseer
 ```
@@ -366,8 +372,7 @@ Task ready: /abs/main/checkout/.overseer/runs/<run-id>/tasks/003-rate-limit.md.
 Respond in that file.
 ```
 
-Before sharing the main checkout between two implementers, list the
-other live agents in the repo:
+Before a lone writer uses your checkout, list other live agents:
 
 ```bash
 multiplexer-driver --harness hc pane list \
@@ -377,9 +382,8 @@ multiplexer-driver --harness hc pane list \
 ```
 
 `pane list` sees only this core, and `agent` is set only for a known
-agent program. Another live session in the repo, another lease in
-`.overseer/active/`, or three or more concurrent implementers, means
-one worktree each, and you own the merge.
+agent program. Use separate worktrees for concurrent writers and
+whenever another session or lease is present or ownership is unclear.
 
 ## Notes typed into your input
 

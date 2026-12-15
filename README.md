@@ -43,6 +43,19 @@ The overseer checks each task commit, completes any review and then
 runs any required independent verification. A fix starts those checks
 again on the new commit. The implementer retires after acceptance.
 
+## Parallel work
+
+Overseer starts up to two independent writers in separate Git worktrees
+and can review a finished commit while another writer works. Each task
+lists what it reads and writes. The plan names prerequisites and
+exclusive resources. Two features can read a finished schema together.
+A schema change goes first. Tests that need the same database take turns.
+
+As each slot opens, Overseer starts the next eligible assignment. It
+integrates one commit at a time, checks affected work after each merge
+and runs the full suite before final acceptance. A failed task holds
+up its dependents. Independent work can continue.
+
 ## What a run leaves behind
 
 A run writes one folder in your repository. Git ignores it by
@@ -328,10 +341,9 @@ spawn. Two allow rules in `~/.claude/settings.json` prevent that:
 Add the two lines to the `allow` array you already have. For tmux,
 cmux, tuios, or the Herdr desktop app, write that harness name (`tmux`,
 `cmux`, `tuios`, `hc`) in both. Under hc, also allow
-`"Bash(hc keys:*)"`, which answers startup dialogs. A run that uses worktrees (three or
-more implementers at once under Herdr) starts agents with
-`herdr agent start`, so add `"Bash(herdr agent start:*)"` for that
-case.
+`"Bash(hc keys:*)"`, which answers startup dialogs. Concurrent writers under
+Herdr use separate worktrees. For native agents, allow
+`herdr agent start` by adding `"Bash(herdr agent start:*)"`.
 
 Add the rules yourself, before the first run. Claude Code does not let
 the overseer change its own permissions, even at your request.

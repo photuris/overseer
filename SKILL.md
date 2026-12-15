@@ -293,6 +293,7 @@ Expect: integer <= 100
 40 turns. Stop and write Result if exceeded.
 ## Rules
 Before your first edit, write `BASE: <git rev-parse HEAD>` in Result.
+If it differs from the assigned starting commit, stop and report it.
 Commit before writing Result, and write the commit's sha there. No
 stubs, placeholders, or TODO bodies.
 The Result section of this task file is always writable, even when the
@@ -319,7 +320,8 @@ mutated code (two consecutive runs, 2026-10).
 Write `Acceptance` before spawning the implementer, never after.
 `BASE` is the commit a task starts from. Run every Acceptance command
 yourself at `BASE` before dispatch. If the harness creates the
-checkout at dispatch, use a clean copy of that same commit. Confirm
+checkout at dispatch, use a clean copy of that same commit. Put the
+expected starting SHA in the task's Rules before launch. Confirm
 the implementer's recorded `BASE` matches. These rules apply to every
 task:
 
@@ -431,8 +433,9 @@ item as unanswered.
    Reconcile existing assignments before taking over. Skip any
    second execution loop. Fill gaps in `PLAN.md` and the task files
    with scope, paths, dependencies and executable acceptance criteria.
-   Record the target ref and initial base commit in `STATE.md` and
-   dry-run the checks at that base (see On resume).
+   Record the target ref and initial base commit in `STATE.md` (see
+   On resume). Follow Scheduling and isolation below. Dry-run checks
+   as soon as their prerequisites exist. Repeat if the base changes.
 3. **Plan critic** (if reviewer configured). Lint tasks with the judge
    first when configured (`resources/judge.md`). For each pass, record
    its pass number and plan revision in `STATE.md`. Change the revision
@@ -457,9 +460,10 @@ item as unanswered.
    Record approval of this execution plan and its acceptance criteria
    before dispatch. Design approval alone does not cover them. Honor
    prior approval of the same plan. Get approval for material changes.
-5. **Set up your agent layout**, if your harness has one (below),
-   launch implementers, assign one task file each using the dispatch
-   ritual.
+5. **Schedule ready work.** Set up the layout below. Run steps 6–8
+   per task. Refill free slots after each event, including a failed
+   launch or a returned review. Give each implementer one task file
+   using the dispatch ritual.
 6. **Check the candidate.** Use the driver's bounded wait or
    completion signal and health checks. Require a completed Result
    and the matching task commit. Run Acceptance yourself in a fresh
@@ -479,9 +483,11 @@ item as unanswered.
    runs and implementers' suites during verification. On failure,
    return the evidence to the implementer and repeat from step 6.
    Accept only when your checks, all applicable review and any
-   required verification cover the same final commit. Set
-   `Status: accepted`, update `STATE.md`, then retire the implementer.
-9. **Gate 3: final acceptance.** Repeat the base check from On
+   required verification cover the same final commit. Integrate and
+   check it as described below. Only then set `Status: accepted`,
+   update `STATE.md`, retire the implementer and release dependents.
+9. **Gate 3: final acceptance.** Once every task is integrated and
+   accepted and no assignments remain, repeat the base check from On
    resume. Check the whole product against
    `PLAN.md`, run the full suite, append this run's `LESSONS` to
    `.overseer/LESSONS.md`, promote any repeated friction (under
@@ -514,28 +520,36 @@ and recovery, not an absence of failed HTTP requests.
    transcript. Respect a pending completion signal. Establish why
    work stopped before retrying. Never duplicate a running assignment.
 
-## Isolation and layout
+## Scheduling and isolation
 
-Concurrent tasks always have disjoint `Allowed` lists; overlap is
-fixed in the plan (repartition or serialize), never by worktrees.
-Given disjoint tasks, two implementers may share the main checkout
-only when `list()` shows no other live session working in that repo.
-Another live session in the repo, or three or more concurrent
-implementers, means one worktree per agent, and you own the merge.
-Never switch branches in a shared checkout without that `list()`
-check. Nothing of yours lands on a checkout an implementer is in, not
-a one-line edit and not a docs-only commit: an edit fails the gate on
-the half-built tree, and a commit moves `HEAD` under the implementer
-and breaks its BASE-relative scope check (one run once, this
-rule's second run twice). Queue it for the merge window, and verify a
-task's scope against its commit's parent. Another run's lease in `.overseer/active/` is another live
-session whatever `list()` shows, so it forces worktrees too. While
-one exists, push only your own commits (`git push origin
-<sha>:<branch>`, never the branch): a branch push publishes the other
-run's unpushed work. If its commits sit below yours on the branch, a
-sha push publishes them anyway; ask the user first. Parallelism
-follows from independent task boundaries in the plan, never from
-available session slots.
+In `PLAN.md`, give each task its prerequisite task IDs and exclusive resources (ports, databases, devices, build directories). Write `none` when empty. Use the task's `Allowed` for writes and `Read-only` for inputs, including shared contracts, generated files and test fixtures. Resolve missing dependencies and cycles before dispatch. Reconstruct missing information in older plans before allowing overlap. If independence is uncertain, serialize.
+
+| Task | Needs | Exclusive |
+| --- | --- | --- |
+| 001 schema | none | none |
+| 002 import | 001 | db-a |
+| 003 export | 001 | db-b |
+
+Here 002 and 003 can read the same integrated schema. Order tasks explicitly if either writes a path the other reads or writes, including directory and glob overlaps. Check both directions. Shared reads are safe. A worktree isolates files, never an unresolved contract or a shared service.
+
+- **Choose.** After Gate 1, allow up to two active writers and one active reviewer. Respect lower user or harness limits. Prefer pending fixes, then the earliest ready task in plan order. Skip blocked tasks. Require accepted prerequisites in the dispatch commit, a current dry run and no competing claims. If tasks can overlap, give every writer its own worktree from the integrated commit, including the first.
+- **Reserve.** Before sending, record the task, role, attempt, base, checkout when known, file and resource claims in `STATE.md`. Check reads and writes against every outstanding claim, including earlier picks in this dispatch. Keep file claims through integration. Reserve each exclusive resource for the entire assignment that uses it. Reacquire it for checks and retries. Give builds private output directories. Count queued and uncertain launches against capacity until reconciled. Record ready, dispatch, start and finish times, plus causes of waits and retries. Use the timestamp format above.
+- **Refill.** Handle each matching completion once. Release a running slot when its work stops, even if the implementer stays available for fixes. Review a frozen commit in parallel with independent work. Keep its checkout stable through review. A failed task blocks its dependents. Preserve its partial work and let unaffected siblings proceed. On resume reconstruct claims from outstanding assignments before filling slots.
+- **Verify.** Once a verifier is due, hold new suite and mutation work. Let every assignment capable of starting either finish or confirm a pause. Run one verifier at a time. Defer your own suites and merges too. Release the hold when it stops. Reduce concurrency on contention or rate limits. Consider three writers and two reviewers only if prior runs show spare capacity and shorter delivery times without extra rework.
+- **Wait.** Dispatch all eligible work up to capacity before waiting, subject to the driver's completion rules. With several terminals, send each ready prompt before blocking for start. Check all outstanding artifacts after each wake or short wait (at most 15 seconds, rotating handles). Keep separate start deadlines and health clocks. A short scheduling timeout never counts as a stall.
+
+A lone writer can use your checkout only after checking live sessions, leases and existing edits. Another live session or lease, or uncertainty, requires isolation. Run `list()` before switching branches. Leave the writer's checkout and branch alone until it returns control. Use absolute ledger paths across trees and give reviewers the exact checkout and commit to inspect. Verify scope over the full task range from its recorded `BASE`. When another run is active, push only authorized commits by SHA (`git push origin <sha>:<branch>`) and check their ancestry first. Ask before publishing another run's work.
+
+### Integration
+
+You alone integrate, one candidate at a time. Keep the integration checkout stable while another assignment uses it.
+
+1. Confirm the checked SHA, clean trees, target and current integration tip. Compare changes since the task's base against its reads, writes, contracts and checks. On overlap or conflict, hold the merge. Have the owner update from the integrated tip. Record the new base, repeat affected dry runs and repeat steps 6–8 on the new candidate.
+2. Merge the checked SHA unless already present. Record both candidate and integrated SHAs. On resume check ancestry and recorded results before repeating a merge. Inspect the resulting diff. Run the task's executable checks and affected regressions on the integrated tree. Keep scope checks tied to the task range.
+3. Compare changed paths and contracts with other pending and accepted tasks. If an input changes, mark affected evidence stale, reopen affected tasks and block dependents until rechecked. Advance review coverage in integration order, never past an unreviewed change.
+4. If integrated checks fail, freeze new work from that tip. Preserve both trees and return the failure to the owner for a fix on the combined state. Integrate only the checked repair until green. Release clean task trees only after successful integration and retirement.
+
+### Layout
 
 If your harness has a visual layout (tabs, panes, windows), arrange
 agents so the reviewer never shares space with an implementer and you
@@ -552,9 +566,9 @@ the token counter keeps climbing. Status fields detect stalls, not
 madness; only transcript content does.
 
 - **Watch.** On a driver with completion notifications, follow its
-  wake and diagnostic rules. Otherwise wait in bounded
-  intervals (10–15 minutes); on every expiry — and on every wait that
-  fires — `read` the last ~30 lines of output and check progress
+  wake and diagnostic rules. Otherwise check health every 10–15
+  minutes per agent or on a reported stop. At each health check,
+  `read` the last ~30 lines of output and check progress
   (owned-path file mtimes, task-file status). Judge the content:
   `working` plus gibberish, or `working` plus zero file progress
   across two consecutive checks, is degradation. With a judge on the
@@ -644,8 +658,8 @@ deadlock. A debt-forced round keeps its whole-span scope.
 6. Adjudicate on evidence. Record the decision and update each status.
    Escalate preference, scope or genuine uncertainty to the user.
    Close review only when every item is resolved or rebutted and
-   the final diff has been checked. Advance `last reviewed:` in
-   `STATE.md` only through contiguous reviewer coverage. A replay
+   the final diff has been checked. At integration advance `last reviewed:`
+   in `STATE.md` only through contiguous reviewer coverage. A replay
    leaves that cursor at the previous reviewed commit.
 
 You may verify a small fix by replaying the reviewer's reproduction
@@ -756,7 +770,7 @@ replaced them; that is the loop this section closes.
 - Reading a round file with no `verdict:` line as a clean review.
 - Resuming a session without checking the roster in `STATE.md`
   against `list()`.
-- Switching branches in a shared checkout without a `list()` check.
+- Letting concurrent writers share a checkout, write path or exclusive resource.
 - Writing any ledger file before your lease, or moving, archiving,
   or editing a ledger file another run created.
 - Writing a lesson into this skill's own files. A promoted lesson

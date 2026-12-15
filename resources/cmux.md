@@ -104,8 +104,8 @@ A cmux surface is a tab hidden behind its siblings. A workspace is a
 sidebar row, and cmux decorates that row with the agent's state. So
 `spawn` opens a new workspace for each agent, and one agent per
 workspace keeps every agent visible. `pane spawn --workspace` is a
-usage error on cmux (exit `2`). To group two implementers, use `pane
-split` (see Topology).
+usage error on cmux (exit `2`). Give concurrent writers separate
+workspaces with their own checkout paths (see Topology).
 
 The command runs as a shell line typed into a fresh interactive
 shell. A wrapper or an alias works if that shell sees it. There is no
@@ -213,6 +213,12 @@ heuristic status, lean on `read` more than `status`, and treat
 "unchanged output across two reads" as the strongest signal you get.
 
 ## Dispatch ritual
+
+For several agents, send all ready nudges before a blocking wait.
+Use the waits below for one agent. With several, cap each wait at
+15 seconds, rotate handles and check all artifacts between waits.
+Keep the original 60-second start deadline and 12-minute health
+interval per handle. Apply timeout recovery only at its deadline.
 
 Startup dialogs (folder trust, update prompts, imports) and composer
 races eat first prompts on most harnesses. For each dispatch:
@@ -359,19 +365,15 @@ repo (worktrees, no shared checkout) unless its visible cwd or title
 clearly names a different directory. A plain shell prompt is not a
 session.
 
-Given disjoint tasks, two implementers may share the main checkout
-only when the first filter prints nothing (or only your own
-implementers), the second check finds no live agent, and
-`.overseer/active/` holds no lease but yours. `pane list` sees only
-cmux; an overseer in T3 Code, Herdr, or tmux shows up only as a lease.
-Another live session in the repo, another lease, or three or more
-concurrent implementers, means one worktree each, and you own the
-merge.
+Check `.overseer/active/` as well. The list sees only cmux.
+Use a separate worktree per concurrent writer. A lone writer can
+use your checkout only when both checks are clear and no other
+lease is present.
 
 Create each worktree with git, then spawn the implementer in it:
 
 ```bash
-git worktree add <path> -b task/003 main
+git worktree add <path> -b <run-id>/003 <integrated-sha>
 multiplexer-driver --harness cmux pane spawn --name impl-003 --cwd <path> -- <command>
 ```
 
@@ -405,13 +407,12 @@ Respond in that file.
 
 Issue each command bare, with no `h=$(...)` capture: the auto-mode
 allow rules match a bare command only. Replace `<implementer-argv...>`
-with the resolved implementer command and its arguments.
+with the resolved implementer command and its arguments. Use the
+separate worktree paths created in Isolation.
 
 ```bash
-multiplexer-driver --harness cmux pane spawn --name impl-003 --cwd "$PWD" -- <implementer-argv...>
-# prints {"handle":"<uuid>","started":true}; copy <uuid> below
-multiplexer-driver --harness cmux pane split <uuid> --name impl-004 --direction right --cwd "$PWD" -- <implementer-argv...>
-multiplexer-driver --harness cmux pane split <uuid> --name impl-005 --direction down --cwd "$PWD" -- <implementer-argv...>
+multiplexer-driver --harness cmux pane spawn --name impl-003 --cwd <tree-003> -- <implementer-argv...>
+multiplexer-driver --harness cmux pane spawn --name impl-004 --cwd <tree-004> -- <implementer-argv...>
 ```
 
 - Give the reviewer its own `spawn` (own workspace), never a `split`

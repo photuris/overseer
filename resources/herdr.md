@@ -210,6 +210,12 @@ start` refuses a pane that still runs the old agent (`agent_pane_busy`).
 
 ## Dispatch ritual
 
+For several agents, send all ready nudges before a blocking wait.
+Use the waits below for one agent. With several, cap each wait at
+15 seconds, rotate handles and check all artifacts between waits.
+Keep the original 60-second start deadline and 12-minute health
+interval per handle. Apply timeout recovery only at its deadline.
+
 Startup dialogs (folder trust, update prompts, imports) and composer
 races eat first prompts on most harnesses. For each dispatch:
 
@@ -269,14 +275,12 @@ or `agent wait`.
 
 ## Topology
 
-Substitute the resolved implementer command and arguments for
-`<implementer-argv...>`. Run each command separately. Use the handle
-returned by the first command for both splits.
+For concurrent writers use one workspace per worktree as shown in
+Isolation. For a lone writer cleared to use your checkout, substitute
+the resolved command and arguments below.
 
 ```bash
 multiplexer-driver --harness herdr pane spawn --name impl-003 -- <implementer-argv...>
-multiplexer-driver --harness herdr pane split <handle> --name impl-004 --direction right -- <implementer-argv...>
-multiplexer-driver --harness herdr pane split <handle> --name impl-005 --direction down -- <implementer-argv...>
 ```
 
 - Give the reviewer its own `spawn` (own tab), never a `split` into an
@@ -303,20 +307,18 @@ multiplexer-driver --harness herdr pane list \
 
 Each record is one pane with its agent, status, and working
 directory, so this prints every other live agent working in the repo.
-Given disjoint tasks, two implementers may share the main checkout
-only when this prints nothing (or only your own implementers) and
-`.overseer/active/` holds no lease but yours. `pane list` sees only
-Herdr; an overseer in T3 Code or tmux shows up only as a lease.
-Another live session in the repo, another lease, or three or more
-concurrent implementers, means one Herdr worktree each, and you own
-the merge.
+Check `.overseer/active/` too. Herdr cannot list sessions on other
+harnesses. Use a separate workspace for each concurrent writer or
+when another session or lease is present.
 
 Create each worktree from your own workspace, never from a path.
-For a native Claude roster entry, substitute its arguments including
+Confirm the integration branch and the new tree both point to the
+planned commit before assigning work. For a native Claude roster
+entry, substitute its arguments including
 the model for `<implementer-args...>`. For wrappers see below.
 
 ```bash
-resp=$(herdr worktree create --workspace "$HERDR_WORKSPACE_ID" --branch task/003 --base main --no-focus)
+resp=$(herdr worktree create --workspace "$HERDR_WORKSPACE_ID" --branch <run-id>/003 --base <integration-branch> --no-focus)
 pane=$(echo "$resp" | jq -r .result.root_pane.pane_id)   # the new workspace's shell pane
 herdr agent start impl-003 --kind claude --pane "$pane" \
   --timeout 60000 -- <implementer-args...> --add-dir "$PWD/.overseer"

@@ -244,6 +244,12 @@ heuristic status, lean on `read` more than `status`, and treat
 
 ## Dispatch ritual
 
+For several agents, send all ready nudges before a blocking wait.
+Use the waits below for one agent. With several, cap each wait at
+15 seconds, rotate handles and check all artifacts between waits.
+Keep the original 60-second start deadline and 12-minute health
+interval per handle. Apply timeout recovery only at its deadline.
+
 Startup dialogs (folder trust, update prompts, imports) and composer
 races eat first prompts on most harnesses. For each dispatch:
 
@@ -416,22 +422,16 @@ repo (worktrees, no shared checkout) unless its visible cwd or title
 clearly names a different directory. A plain shell prompt is not a
 session.
 
-Given disjoint tasks, two implementers may share the main checkout
-only when the first filter prints nothing (or only your own
-implementers), the second check finds no live agent, and
-`.overseer/active/` holds no lease but yours. Both checks cover every
-session of this tuios daemon. A standalone agent in another session
-has no lease, so the checks are the only way to see it; an overseer in
-T3 Code, Herdr, or tmux, or a daemon with another `XDG_RUNTIME_DIR`,
-shows up only as a lease, if at all. Another live session in the
-repo, another lease, or three or more concurrent implementers, means
-one worktree each, and you own the merge.
+Check `.overseer/active/` as well. These checks cover one daemon.
+Use a separate worktree per concurrent writer. A lone writer can
+use your checkout only when both checks are clear and no other
+lease is present.
 
 Create each worktree with plain git, then spawn the implementer in it.
 Do not use `tuios worktree`; it is out of scope for this driver.
 
 ```bash
-git worktree add <path> -b task/003 main
+git worktree add <path> -b <run-id>/003 <integrated-sha>
 multiplexer-driver --harness tuios pane spawn --name impl-003 --cwd <path> -- <command>
 ```
 
@@ -465,13 +465,12 @@ Respond in that file.
 
 Issue each command bare, with no `h=$(...)` capture: the auto-mode
 allow rules match a bare command only. Replace `<implementer-argv...>`
-with the resolved implementer command and its arguments.
+with the resolved implementer command and its arguments. Use the
+separate worktree paths created in Isolation.
 
 ```bash
-multiplexer-driver --harness tuios pane spawn --name impl-003 --cwd "$PWD" -- <implementer-argv...>
-# prints {"handle":"<uuid>","started":true}; copy <uuid> below
-multiplexer-driver --harness tuios pane split <uuid> --name impl-004 --direction right -- <implementer-argv...>
-multiplexer-driver --harness tuios pane split <uuid> --name impl-005 --direction down -- <implementer-argv...>
+multiplexer-driver --harness tuios pane spawn --name impl-003 --cwd <tree-003> -- <implementer-argv...>
+multiplexer-driver --harness tuios pane spawn --name impl-004 --cwd <tree-004> -- <implementer-argv...>
 ```
 
 - `spawn` works with no client attached. `split` does not: tuios
