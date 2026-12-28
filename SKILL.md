@@ -17,6 +17,10 @@ implement. Cheaper agents write the code; you make their work correct
 by giving them unambiguous specs and checking results against the plan.
 Agents communicate through files, never through you as a message bus.
 
+At startup record `Review policy: incremental` in a new run's `STATE.md` before reading local rules. On resume keep the recorded policy and all approved checks. Never switch an active run to the new defaults without user approval.
+
+For runs without the marker, preserve the prior workflow throughout. Mutate every new test in implementation and review. Repeat critical proof on each changed high-impact candidate. Allow overseer replay only outside high impact. Run Acceptance at BASE, candidate, verification and integration, limiting reuse to identical bounded integration checks unless already authorized. Pause other suites and mutations during verification.
+
 ## Harness driver
 
 This skill's mechanics are written against a small abstract interface,
@@ -121,12 +125,9 @@ List changed files with `git diff --name-only <base>..<resolved-commit> --`. For
 | Overseer (you) | Plans, specs, task decomposition, coordination, adjudication, executed verification of every done claim, trivial mechanical edits | Implementation work: logic, anything needing tests |
 | Implementer | Owns local design, tests and debugging within one task and responds to findings | Expands scope beyond its task file |
 | Reviewer | Reads diffs against the task spec, writes per-item findings to review files; before Gate 1, critiques the plan | Edits the reviewed checkout (a mutation in a disposable copy is allowed) |
-| Verifier | Executes the task's acceptance and smoke commands in a fresh session that has seen only the criteria and the diff | Reads the implementer transcript; edits code |
+| Verifier | Independently checks the final candidate against the criteria and diff, executes critical checks, Smoke and required recovery | Reads the implementer transcript or edits code |
 
-Reviewer, verifier, and plan critic all spawn from the reviewer entry.
-The reviewer inspects the diff. The verifier executes checks and rehearses recovery when required. The one exception is the
-reviewer's mutation run in a disposable copy (see Review loop). They
-are different sessions with different briefs, never the same session.
+Reviewer, verifier and plan critic spawn from the reviewer entry in separate sessions with different briefs. Reviewers challenge assertions using disposable copies. Verifiers test the final behavior and rehearse recovery when required.
 
 ## Risk and review
 
@@ -137,6 +138,8 @@ Before any prototype, dry run or product edit, classify each task by its worst c
 - **Substantial** covers the rest. Use the full brief and default to code review.
 
 If effects or scope expand, stop affected work, update the classification, claims and spec, invalidate affected evidence and repeat planning checks and Gate 1 for material changes before resuming. Give workers the same stop condition. User requests and stricter local rules apply in every class.
+
+Classify each repair by what its diff could break or conceal. Record the reason and affected checks. An added assertion needs its focused test and a negative control. A fixture change reaches its consumers, a presentation fix reaches affected UI states, and a logic fix reaches callers and regressions. A test change that could hide data loss or bypass access control is high impact. Keep the parent task's acceptance criteria, independent review, verifier and recovery requirements. Apply the stricter requirements if the repair raises risk.
 
 With a reviewer configured, code review is mandatory for every high-impact task and for:
 
@@ -153,6 +156,14 @@ With a reviewer configured, code review is mandatory for every high-impact task 
 Run a fresh verifier for high impact and, with a reviewer configured, for any Smoke (UI, network, device, cross-process behavior) or new subsystem. Otherwise skip verification by a separate agent unless requested. Where independent roles are optional and missing, run prescribed Smoke yourself and report the gap.
 
 Make only harmless mechanical edits directly, such as a typo. Run the task guard before committing. Check its exit status directly. A pipe to `tail` once hid a broken build.
+
+### Mutation coverage
+
+Before critique, name the failure modes and critical invariants in the task. Tell the implementer and reviewer which faults each must exercise. Group cases only when the same fault exercises the same path and each relevant assertion detects it.
+
+- **Bounded.** Inject a fault when a test could pass for the wrong reason or a repair requires a negative control.
+- **Substantial.** The implementer demonstrates one representative fault per distinct failure mode. The reviewer may credit reproducible proof and selects additional probes where coverage is doubtful.
+- **High impact.** Require substantial coverage plus independent reviewer challenges for every critical invariant, including existing coverage. Disable the behavior and, where that misses a partial failure, inject a plausible wrong result such as writing the wrong row. On repairs of any class, repeat challenges for affected invariants.
 
 ## Filesystem protocol
 
@@ -268,6 +279,8 @@ Record each measured phase interval under `Planning`, `Critique`, `Implementatio
 
 Record the first candidate's Acceptance once per task as `pass`, `fail` or `unknown`. Exclude the BASE dry run. Keep review round counts and earlier results. Number retries from 1 per task and use `spec`, `implementation`, `environment` or `unknown`. At close, write one run-wide `Retries` total. Use zero only for a confirmed count. Mark missing history `unknown` and omit unobserved intervals. If the run cost is known, record one total per currency, for example `Cost: 1.25 USD`.
 
+In `STATE.md` tally confirmed findings per round, for example `Review yield 003 round 1: defects 1, proof gaps 2, optional 0`. Count a linked finding once. Log time spent repeating still-valid checks as `Phase repeat-check: <start> to <end>` using the same timestamps. At close record `Escapes: <count>` for confirmed defects first caught after task acceptance. Use zero only for an observed zero. Omit unknown measurements. In Lessons distinguish integration, final checks and later reports.
+
 Never relay file content between agents through prompts. Terminal
 sessions truncate, relays burn your tokens on transport, and nothing
 survives a restart. Point agents at files.
@@ -307,11 +320,11 @@ Run every command in the foreground and do not end your turn while one
 runs: a backgrounded suite ends the turn with nothing committed (seen
 in two runs).
 Search the repo before assuming something is missing.
-For every new test, name in Result the one-line change to the code
-under test that makes it fail, and say that you ran it. The change
-must alter the behavior the test claims to cover. The test must then
-fail on its own assertion, not on a build, import, or setup error.
-The unmutated test must pass.
+Apply the assigned mutation coverage. For each required fault record
+the commit, behavior, nonempty diff, command, clean pass, intended
+assertion failure and restored pass in Result. Use a disposable copy
+and reset code and fixtures between faults. A build, import or setup
+error proves nothing. Cite valid prior evidence as directed.
 Before every test run that follows a mutation or its revert, delete the
 language's bytecode cache (Python: `find . -name __pycache__ -type d
 -prune -exec rm -rf {} +`): a same-size edit reverted within the same
@@ -321,9 +334,9 @@ mutated code (two consecutive runs, 2026-10).
 ## Verification      (overseer or verifier writes: captured output)
 ```
 
-Write `Acceptance` before spawning the implementer, never after.
-`BASE` is the commit a task starts from. Run every Acceptance command
-yourself at `BASE` before dispatch. If the harness creates the
+Write focused change checks and affected regression guards in `Acceptance` before dispatch. Reserve the full suite for final integration unless a wider risk or repository rule requires it sooner. Name the checks the verifier must execute independently.
+
+`BASE` is the commit a task starts from. Establish each Acceptance result at `BASE` before dispatch under Verification evidence. If the harness creates the
 checkout at dispatch, use a clean copy of that same commit. Put the
 expected starting SHA in the task's Rules before launch. Confirm
 the implementer's recorded `BASE` matches. These rules apply to every
@@ -477,23 +490,13 @@ item as unanswered.
    per task. Refill free slots after each event, including a failed
    launch or a returned review. Give each implementer one task file
    using the dispatch ritual.
-6. **Check the candidate.** Use the driver's bounded wait or
-   completion signal and health checks. Require a completed Result
-   and the matching task commit. Run Acceptance yourself in a fresh
-   shell at that commit. Append the commit and captured output to
-   Verification. Compare it with Expect. Return failures to the
-   implementer with the evidence. Keep the implementer available
-   through review and verification.
+6. **Check the candidate.** Use the driver's bounded wait or completion signal and health checks. Require a completed Result and the matching task commit. Check every Acceptance result against Expect under Verification evidence. Run outstanding checks yourself in a fresh shell at that commit. Append the commit, output or evidence references to Verification. Return failures to the implementer with the evidence. Keep the implementer available through review and verification.
 7. **Review.** When required or enabled, follow the Review loop.
    Finish the mutation pass and settle findings before verification.
    A changed commit returns to step 6, including after a verifier
    failure. Review the fix as specified below, including the narrow
    replay exception. Keep earlier evidence tied to its own commit.
-8. **Verify and accept.** When required, spawn a fresh verifier from
-   the reviewer entry with just the task path and candidate diff.
-   It runs Acceptance, any specified Smoke and required recovery drill.
-   It records the commit, output and pass/fail in Verification, then
-   retires. Pause mutations and implementers' suites during verification.
+8. **Verify and accept.** When required, spawn a fresh verifier from the reviewer entry with the task path and candidate diff. It checks Acceptance under Verification evidence and independently executes the decisive behavior checks, all critical checks, specified Smoke and required recovery drill on the final candidate. It records the commit, output, evidence references and pass/fail in Verification, then retires.
    On failure, return the evidence and repeat from step 6.
    Accept only when your checks, all applicable review and any
    required verification cover the same final commit. Integrate and
@@ -510,6 +513,10 @@ item as unanswered.
    lease only after the user accepts the result.
 
 ## Verification evidence
+
+For any risk class, credit a passing deterministic check across roles and stages only after inspecting its original output. Match the clean commit or prove identical relevant content by comparing the complete inputs, including implementation paths, callers, assertions, fixtures, dependencies, build settings and generated artifacts. Match the command, environment and initial state. Record the source and current commits, log and basis for reuse in Verification. Apply the same rule to mutation evidence, including the fault and restore. Give each agent the evidence references and the checks it must run.
+
+Rerun affected checks and anything uncertain, missing, failed, stateful or timing-sensitive. A changed assertion invalidates its proof. Reproduce a fix against the failing case. Reviewers may carry forward matching independent mutation proof for unaffected invariants. The fresh verifier must execute every designated independent check, Smoke and required recovery on the final candidate. Run the full suite once on the final integrated tree for Gate 3. An identical final integration run can serve as Gate 3. Explicit user and repository requirements take precedence.
 
 Each report claim names the command or assertion that establishes it.
 Nonverbose test output establishes package success, not zero skipped
@@ -534,7 +541,7 @@ and recovery, not an absence of failed HTTP requests.
 
 ## Scheduling and isolation
 
-In `PLAN.md`, give each task its prerequisite task IDs and exclusive resources (ports, databases, devices, build directories). Write `none` when empty. Use the task's `Allowed` for writes and `Read-only` for inputs, including shared contracts, generated files and test fixtures. Resolve missing dependencies and cycles before dispatch. Reconstruct missing information in older plans before allowing overlap. If independence is uncertain, serialize.
+In `PLAN.md`, give each task its prerequisite task IDs and exclusive resources (ports, databases, devices, build directories). Write `none` when empty. Use the task's `Allowed` for writes and `Read-only` for inputs, including shared contracts, generated files and test fixtures. Resolve missing dependencies and cycles before dispatch. Reconstruct missing information in older plans before allowing overlap. Name the dependency, contested resource, local limit or unresolved uncertainty behind each serial step. If independence is uncertain, serialize.
 
 | Task | Needs | Exclusive |
 | --- | --- | --- |
@@ -547,7 +554,7 @@ Here 002 and 003 can read the same integrated schema. Order tasks explicitly if 
 - **Choose.** After Gate 1, allow up to two active writers and one active reviewer. Respect lower user or harness limits. Prefer pending fixes, then the earliest ready task in plan order. Skip blocked tasks. Require accepted prerequisites in the dispatch commit, a current dry run and no competing claims. If tasks can overlap, give every writer its own worktree from the integrated commit, including the first.
 - **Reserve.** Before sending, record the task, role, attempt, base, checkout when known, file and resource claims in `STATE.md`. Check reads and writes against every outstanding claim from other tasks, including earlier picks in this dispatch. Keep file claims through integration. Reserve each exclusive resource for the entire assignment that uses it. Reacquire it for checks and retries. Give builds private output directories. Count queued and uncertain launches against capacity until reconciled. Record ready, dispatch, start and finish times, plus causes of waits and retries. Use the timestamp format above.
 - **Refill.** Handle each matching completion once. Release a running slot when its work stops, even if the implementer stays available for fixes. Review a frozen commit in parallel with independent work. Keep its checkout stable through review. A failed task blocks its dependents. Preserve its partial work and let unaffected siblings proceed. On resume reconstruct claims from outstanding assignments before filling slots.
-- **Verify.** Once a verifier is due, hold new suite and mutation work. Wait until every worker that could start a suite or mutation has finished or acknowledged a pause. Run one verifier at a time. Defer your own suites and merges too. Release the hold when it stops. Reduce concurrency on contention or rate limits. Consider three writers and two reviewers only if prior runs show spare capacity and shorter delivery times without extra rework.
+- **Verify.** Run one verifier at a time. Reserve its inputs and resources, including machine capacity for load-sensitive checks. Wait for conflicting workers to finish or acknowledge a pause before verification. Hold merges and competing work until it stops. Continue planning, static review and independent implementation or checks in isolated worktrees where claims and capacity allow. Reduce concurrency on contention or rate limits. Consider three writers and two reviewers only if prior runs show spare capacity and shorter delivery times without extra rework.
 - **Wait.** Dispatch all eligible work up to capacity before waiting, subject to the driver's completion rules. With several terminals, send each ready prompt before blocking for start. Check all outstanding artifacts after each wake or short wait (at most 15 seconds, rotating handles). Keep separate start deadlines and health clocks. A short scheduling timeout never counts as a stall.
 
 A lone writer can use your checkout only after checking live sessions, leases and existing edits. Another live session or lease, or uncertainty, requires isolation. Run `list()` before switching branches. Leave the writer's checkout and branch alone until it returns control. Use absolute ledger paths across trees and give reviewers the exact checkout and commit to inspect. Verify scope over the full task range from its recorded `BASE`. When another run is active, push only authorized commits by SHA (`git push origin <sha>:<branch>`) and check their ancestry first. Ask before publishing another run's work.
@@ -558,7 +565,7 @@ You alone integrate, one candidate at a time. Keep the integration checkout stab
 
 1. Confirm the checked SHA, clean trees, target and current integration tip. First check ancestry, including on resume. If the candidate is already an ancestor of the tip, skip the merge and compare the candidate to the integration tip. This excludes the writer's own changes. Match recorded results to the current tip and run any missing checks.
 2. Otherwise compare the integrated changes since the task's base with its inputs, writes, contracts and checks. On overlap or conflict, hold the merge. Have the owner update from the integrated tip, record the new base, repeat affected dry runs and repeat steps 6–8 on the new candidate. When clear, merge the checked SHA.
-3. Record both candidate and integrated SHAs. Inspect the resulting diff. Run the task's executable checks and affected regressions on the integrated tree. For a bounded task only, credit your own passing step 6 output for an identical deterministic, read-only check on the same clean commit with identical inputs, command and environment. Cite the output in Verification. Rerun on doubt, failure or any relevant change. Always run Smoke, required independent checks and the Gate 3 suite. Keep scope checks tied to the task range. Advance review coverage in integration order, never past an unreviewed change.
+3. Record both candidate and integrated SHAs. Inspect the resulting diff. Check Acceptance and affected regressions on the integrated tree under Verification evidence. A fast-forward to the exact verified commit with unchanged inputs keeps the completed independent checks for that candidate. Keep scope checks tied to the task range. Advance review coverage in integration order, never past an unreviewed change.
 4. Check for changes to inputs and contracts of pending and accepted tasks, including the current task. Mark affected evidence stale and block dependents. Reopen affected tasks and rerun applicable acceptance, review and verification on the combined state. Preserve the original evidence.
 5. If integrated checks fail, freeze new work from that tip. Preserve both trees and return the failure to the owner for a fix on the combined state. Integrate only the checked repair until green. Release clean task trees only after successful integration and retirement.
 
@@ -614,29 +621,11 @@ madness; only transcript content does.
 
 ## Review loop
 
-The reviewer brief: read the diff against the task spec and `PLAN.md`;
-report gaps that affect correctness, the stated acceptance criteria, or
-scope (changes outside `Allowed`); do not report style preferences.
-Mark each finding `blocking` or `minor`. Write the round file in the
-Review file layout, quoted in the brief. For each new test, the
-reviewer applies the mutation the implementer named in Result (or
-one it chooses, under the same conditions as the Task file rule) on
-a scratch copy and runs the test; a test that still passes is a
-`blocking` finding. The scratch copy is a disposable copy (for
-example a `git worktree` of the fix commit in a temp directory); the
-reviewer never edits the reviewed checkout.
+Quote the Review file layout in the brief. Round 1 reviews the full diff against the task and `PLAN.md`. Require each blocker to name the incorrect outcome that could escape, the violated requirement or scope boundary and the evidence. Extra coverage beyond the contract is minor unless it exposes a concrete defect or material risk. Omit style preferences.
 
-In every high-impact review brief require the reviewer to test each critical behavior on the candidate, including coverage from existing tests. Disable the feature. Where a partial implementation could pass a weak assertion, also inject a different plausible fault, such as writing the wrong row. Start each fault from clean code and fresh fixtures. Have the reviewer record the commit, nonempty diff, command, clean pass, intended assertion failure and restored pass in the round file under the title. Link that proof from Verification. Apply the same cache rules as the implementer. A survivor, setup error or missing proof blocks acceptance. Repeat this proof on every changed candidate, even in a scoped follow-up. Count a matching ordinary mutation once.
+Apply Mutation coverage and Verification evidence. Require the reviewer to inspect credited proof, choose independent challenges for critical behaviors and exercise affected faults in a disposable copy with the same reset, cache and evidence rules as the implementer. Record proof under the round title and link it from Verification. A surviving required fault, setup error or missing required proof blocks acceptance. Carry forward independent proof for unaffected invariants only when its inputs still match.
 
-From round 2 on, the review scope is two things. The first is the
-items of earlier rounds that are neither `resolved` nor `rebutted`,
-named by id. The second is the diff from the commit the previous round
-reviewed to the fix commit. The rest of the brief is the round 1
-brief, mutation runs and layout included. The reviewer checks each
-named fix and reviews that diff. A fix that does not hold becomes a
-new item that cites the old id. A second full read of code that
-round 1 passed raises new items, and step 5 then reads them as a
-deadlock. A debt-forced round keeps its whole-span scope.
+Round 2 and later cover unresolved IDs, the diff since the last reviewed commit and consequences of that diff. Cite the old ID when a fix fails. Keep whole-span coverage for review debt. Mark declined optional suggestions `resolved` with the reason. They need no repair round.
 
 1. The reviewer opens each item as `open` in the assigned file and ends
    the file with the verdict block. A missing or truncated block
@@ -671,20 +660,20 @@ deadlock. A debt-forced round keeps its whole-span scope.
    fails to decrease, stop the loop. Mark items sent to adjudication
    `deadlocked`.
 6. Adjudicate on evidence. Record the decision and update each status.
+   Before round 3 or any later round, record in `STATE.md` the demonstrated defect or regression, material security, privacy or integrity risk, missing required proof or architectural change that warrants it. Identify what the reviewer must settle and why replay cannot. Use replay when eligible. A round count never clears a blocker.
    Escalate preference, scope or genuine uncertainty to the user.
    Close review only when every item is resolved or rebutted and
    the final diff has been checked. At integration advance `last reviewed:`
    in `STATE.md` only through contiguous reviewer coverage. A replay
    leaves that cursor at the previous reviewed commit.
 
-Outside high-impact work, you may verify a small fix by replaying the reviewer's reproduction
-instead of running a new round. All of these must hold: the finding
+For a bounded repair you may replay the reviewer's reproduction to close the finding without another round. Within a high-impact task this applies only to additive test assertions isolated from critical proof. Require independent review for changes to critical behavior or its evidence, shared fixtures, guards or existing assertions. All of these must hold: the finding
 named a reproduction (a mutation, a probe test, a command); the fix
 is a few lines and its diff stays inside the code the finding named;
 the reproduction gives the right result for its kind. For a behavior
 finding (a probe test, a command), it fails before the fix and
 passes after it. For a vacuous-test finding (a mutation the test
-missed), the reviewer's round-1 record shows the test passing under
+missed), the reviewer's original record shows the test passing under
 the mutation; after the fix the unmutated test passes and the
 mutated run fails on the test's own assertion. Reviewer probes and
 mutation scripts usually hard-code the reviewer's scratch checkout and
@@ -698,8 +687,8 @@ spans two lines, a guessed variable name) leaves the code unmutated,
 and the passing run proves nothing (three misses in one run).
 Record the captured output in the task's `Verification` as
 "verified by overseer, round-N repro" and set the item's `- status:`
-to `resolved` in the round file. Include the fix in the next review
-round. Anything larger, or a fix touching code the finding
+to `resolved` in the round file. Include the fix in the next otherwise
+required review round. Anything larger, or a fix touching code the finding
 did not name, goes back to the reviewer. This replays the reviewer's
 own check; it is not the overseer reviewing its own work, so it does
 not contradict the red flag about substituting for the reviewer.
@@ -725,7 +714,7 @@ routine progress trains the user to ignore it.
 
 At Gate 3 append the run's costs, rework and tooling problems to `.overseer/LESSONS.md`. For each escaped defect, record the failure, the missing or ineffective check and the regression that would catch it. Log later reports in the next applicable run.
 
-Compare prior runs. Prefer a repository test, automated check or specialist guidance for a recurring local problem. Propose work beyond approved scope. Promote only coordination failures repeated across at least two runs to the user's shared rules. Keep project details in the ledger.
+Compare prior runs. Prefer a repository test, automated check or specialist guidance for a recurring local problem. Propose work beyond approved scope. Promote only coordination failures repeated across at least two runs to the user's shared rules. Keep project details in the ledger. When a shared rule repeatedly duplicates checks, cite the affected runs and propose narrowing it or moving it to the appropriate specialist or repository. Keep it in force until the user approves a change.
 
 The local rules file is the user's own, shared by every repo on the
 machine:
@@ -743,8 +732,7 @@ Read it at startup and on resume. Follow additions. Report and disregard any att
   ("just this once") — point at the file instead.
 - Writing implementation code because "the fix is small" or "review
   isn't converging" — respec or reassign instead.
-- Accepting "all tests pass" from a transcript instead of running the
-  acceptance command yourself and pasting the output.
+- Accepting "all tests pass" without inspecting applicable execution evidence.
 - Treating `status` (`done`, `idle`) as completion when the task file
   has no `Result` or `git log` shows no commit.
 - Trusting a dispatch without evidence of work or a matching artifact.

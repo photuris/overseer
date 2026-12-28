@@ -12,11 +12,11 @@ pass". The skill is built around the ways that report is wrong.
 
 | What goes wrong | What the overseer does |
 |-----------------|------------------------|
-| The tests were not run, or not on the final code | It runs each acceptance command itself and puts the output in the task file. A transcript is not evidence. |
-| A new test passes with or without the change | The overseer checks the starting behavior. The implementer demonstrates an assertion failure under a deliberate fault. During review, the reviewer independently tests the assertion. |
+| A passing result came from another build | The overseer checks the original output and inputs against the final code and reruns checks when the match is uncertain. |
+| A new test passes with or without the change | The overseer checks the starting behavior. Deliberate faults challenge the assertions, with independent checks for critical behavior. |
 | The agent built something beside what was asked | Each task lists the files it may change. A change outside the list is a review finding. |
 | The plan was wrong before any code existed | A plan critic reads the plan and the task files before you approve them. |
-| Review goes in circles | Each finding has an id and a status. A rebuttal needs evidence. The number of open blocking findings must fall each round, or the overseer stops the loop and decides. |
+| Review goes in circles | The overseer adjudicates stalled findings. Each round after the second needs a documented reason. Unresolved blockers always prevent acceptance. |
 | An agent stalls, or reports done with nothing committed | It checks the task file and `git log` before it believes a status, and samples the output of each working agent. |
 | The session restarts and its context is gone | The plan, each task, each review round, and the run state are files in `.overseer/`. A new session reads them and continues. |
 | Two runs collide in one repository | Each run holds a lease that names what it will change. |
@@ -28,7 +28,7 @@ You approve the execution plan, settle deadlocks the overseer cannot resolve and
 
 ## How risk affects a run
 
-A reversible local change with a known check gets a short brief and focused checks. Code review defaults on for substantial changes. Existing review requirements for production defects, new subsystems and accumulated work still apply. A bounded task can reuse the overseer's identical read-only result at integration when the commit, inputs and environment match. The final suite always runs.
+A reversible local change with a known check gets a short brief and focused checks. Substantial changes default to code review and one deliberate fault per distinct failure mode. Existing review requirements for production defects, new subsystems and accumulated work still apply.
 
 A one-line change can make a smoke test delete live data. The overseer evaluates side effects before running checks. High-impact work requires isolated tests, independent review and a fresh verifier who rehearses recovery. A second plan critique covers high-impact work and substantial revisions. Local rules can require more.
 
@@ -40,9 +40,11 @@ reviews and integration. Skip the separate Superpowers execution loop.
 Overseer fills in missing checks and asks you to approve the execution
 plan before dispatch. An existing approval of that plan carries over.
 
-The overseer checks each task commit, completes any review and then
-runs any required independent verification. A fix starts those checks
-again on the new commit. The implementer retires after acceptance.
+The overseer checks each task commit, completes review and runs required independent verification. It assesses each repair by what the repair could break or conceal. For example, adding an assertion calls for a focused check that proves it detects the fault. Changing a shared fixture also requires checking its consumers.
+
+Across risk classes, agents can cite deterministic results when they verify the original output and match all relevant inputs, command and environment. A changed assertion needs fresh proof. Independent critical checks, smoke tests and recovery drills run on the final candidate. The full suite runs on the integrated result.
+
+New runs record `Review policy: incremental` in `STATE.md`. Existing runs keep their approved checks through upgrades and restarts.
 
 ## Parallel work
 
@@ -52,10 +54,7 @@ lists what it reads and writes. The plan names prerequisites and
 exclusive resources. Two features can read a finished schema together.
 A schema change goes first. Tests that need the same database take turns.
 
-As each slot opens, Overseer starts the next eligible assignment. It
-integrates one commit at a time, checks affected work after each merge
-and runs the full suite before final acceptance. A failed task holds
-up its dependents. Independent work can continue.
+The plan explains which tasks must run in sequence. Verification reserves the resources it needs. Independent work can continue when capacity allows. Overseer integrates one commit at a time and checks affected work after each merge. A failed task holds up its dependents.
 
 ## What a run leaves behind
 
@@ -81,7 +80,7 @@ are made up; the layout and the formats are the real ones.
 The run state records each review's path and commit range. Older
 round names and reviews covering multiple tasks remain valid. The
 overseer records time from plan approval to readiness for final
-acceptance, human waits, first check results and reasons for rework.
+acceptance, human waits, first check results and reasons for rework. It also records what review found, time spent repeating valid checks and defects discovered after task acceptance.
 
 A task file is the whole contract with an implementer. This is part
 of one after the task was accepted:

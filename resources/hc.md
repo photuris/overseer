@@ -220,7 +220,7 @@ races eat first prompts on most harnesses. For each dispatch:
    in two consecutive runs). Under `-s workspace-write` it also
    cannot open sockets, so Go `httptest` suites fail before their
    assertions. Apply the same rule as for Docker. Stop for a required
-   independent mutation, including every high-impact replay. Otherwise
+   independent mutation, including any required repeat. Otherwise
    replay it yourself and record the gap.
 4. `prompt` the task-ready nudge. Confirm it took: `pane status`
    turns `working` (`pane wait --until working --timeout 60s`). hc's
