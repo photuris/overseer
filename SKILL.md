@@ -19,7 +19,7 @@ Agents communicate through files, never through you as a message bus.
 
 At startup record `Review policy: incremental` in a new run's `STATE.md` before reading local rules. On resume keep the recorded policy and all approved checks. Never switch an active run to the new defaults without user approval.
 
-For runs without the marker, preserve the prior workflow throughout. Mutate every new test in implementation and review. Repeat critical proof on each changed high-impact candidate. Allow overseer replay only outside high impact. Run Acceptance at BASE, candidate, verification and integration, limiting reuse to identical bounded integration checks unless already authorized. Pause other suites and mutations during verification.
+For runs without the marker, preserve the prior workflow throughout. Mutate every new test in implementation and review. Repeat critical proof on each changed high-impact candidate. Allow overseer replay only outside high impact. Run Acceptance at BASE, candidate, verification and integration, limiting reuse to identical bounded integration checks unless already authorized. Pause other suites and mutations during verification. The round and fault limits under Review loop do not apply to them.
 
 ## Harness driver
 
@@ -131,7 +131,11 @@ Reviewer, verifier and plan critic spawn from the reviewer entry in separate ses
 
 ## Risk and review
 
-Before any prototype, dry run or product edit, classify each task by its worst credible effect, including helpers, tests, deployment and recovery. Record the class and reason in `STATE.md` and put the constraints in the task. High impact takes precedence. Assess shared steps and plan critique at the highest applicable class. Resolve uncertain effects first. Apply this on resume too, including older unfinished tasks.
+Before any prototype, dry run or product edit, classify each task by its reachable effects, including helpers, tests, deployment, recovery and what the shipped code can do. Record the class and reason in `STATE.md` and put the constraints in the task. For high impact, name each harmful outcome and the path that enables it. Exclude an effect only on evidence of isolation. Resolve uncertain effects first.
+
+Classify each task on its own. A sibling's class never carries over, and a run has no class. Put the risky part in its own task where possible. Assess plan critique and steps that tasks share at the highest class among them. For example, code that uploads user files is high impact, even when its tests use a fake server. An offline benchmark on synthetic input in the same plan is bounded or substantial.
+
+Apply this on resume too, including older unfinished tasks.
 
 - **Bounded** means local, easy to undo and covered by a known check, with stable interfaces and no shared state changes. Use a short brief. Code review defaults off. When reviewing, focus on the changed behavior, invariants, scope and proof.
 - **High impact** includes potential data loss, migrations, live writes, changes to access controls or hard-to-reverse effects, even in a one-line edit. Treat external writes as live until you verify isolation. Use the full brief. Require an implementer, independent review and a separate fresh verifier. Stop if any role, safe isolation or a testable recovery path is missing. Require the verifier to rehearse recovery on disposable state and record the before, failure and restored states before acceptance or any live change. See `resources/spec-pitfalls.md`.
@@ -139,7 +143,7 @@ Before any prototype, dry run or product edit, classify each task by its worst c
 
 If effects or scope expand, stop affected work, update the classification, claims and spec, invalidate affected evidence and repeat planning checks and Gate 1 for material changes before resuming. Give workers the same stop condition. User requests and stricter local rules apply in every class.
 
-Classify each repair by what its diff could break or conceal. Record the reason and affected checks. An added assertion needs its focused test and a negative control. A fixture change reaches its consumers, a presentation fix reaches affected UI states, and a logic fix reaches callers and regressions. A test change that could hide data loss or bypass access control is high impact. Keep the parent task's acceptance criteria, independent review, verifier and recovery requirements. Apply the stricter requirements if the repair raises risk.
+Classify each repair by what its diff could break or conceal. Record the reason and affected checks. An added assertion needs its focused test and a negative control. A fixture change reaches its consumers, a presentation fix reaches affected UI states, and a logic fix reaches callers and regressions. A change to an existing test that could hide data loss or bypass access control is high impact. Keep the parent task's acceptance criteria, verifier and recovery requirements. Apply the stricter requirements if the repair raises risk. Another round or a replay (under Review loop) decides whether the repair returns to a reviewer.
 
 With a reviewer configured, code review is mandatory for every high-impact task and for:
 
@@ -163,7 +167,9 @@ Before critique, name the failure modes and critical invariants in the task. Tel
 
 - **Bounded.** Inject a fault when a test could pass for the wrong reason or a repair requires a negative control.
 - **Substantial.** The implementer demonstrates one representative fault per distinct failure mode. The reviewer may credit reproducible proof and selects additional probes where coverage is doubtful.
-- **High impact.** Require substantial coverage plus independent reviewer challenges for every critical invariant, including existing coverage. Disable the behavior and, where that misses a partial failure, inject a plausible wrong result such as writing the wrong row. On repairs of any class, repeat challenges for affected invariants.
+- **High impact.** Require substantial coverage plus independent reviewer challenges for every critical invariant, including existing coverage. Disable the behavior and, where that misses a partial failure, inject a plausible wrong result such as writing the wrong row.
+
+These amounts apply to the first candidate and round 1. After that, the fault limit in the reviewer brief (under Review loop) applies to the implementer's repair proof too.
 
 ## Filesystem protocol
 
@@ -494,9 +500,8 @@ item as unanswered.
 7. **Review.** When required or enabled, follow the Review loop.
    Finish the mutation pass and settle findings before verification.
    A changed commit returns to step 6, including after a verifier
-   failure. Review the fix as specified below, including the narrow
-   replay exception. Keep earlier evidence tied to its own commit.
-8. **Verify and accept.** When required, spawn a fresh verifier from the reviewer entry with the task path and candidate diff. It checks Acceptance under Verification evidence and independently executes the decisive behavior checks, all critical checks, specified Smoke and required recovery drill on the final candidate. It records the commit, output, evidence references and pass/fail in Verification, then retires.
+   failure. Choose another round or a replay from the table under Review loop. Keep earlier evidence tied to its own commit.
+8. **Verify and accept.** When required, spawn a fresh verifier from the reviewer entry with the task path and candidate diff. It checks Acceptance under Verification evidence and independently executes the decisive behavior checks, all critical checks (including critical faults added since the last review round), specified Smoke and required recovery drill on the final candidate. It records the commit, output, evidence references and pass/fail in Verification, then retires.
    On failure, return the evidence and repeat from step 6.
    Accept only when your checks, all applicable review and any
    required verification cover the same final commit. Integrate and
@@ -621,9 +626,26 @@ madness; only transcript content does.
 
 ## Review loop
 
-Quote the Review file layout in the brief. Round 1 reviews the full diff against the task and `PLAN.md`. Require each blocker to name the incorrect outcome that could escape, the violated requirement or scope boundary and the evidence. Extra coverage beyond the contract is minor unless it exposes a concrete defect or material risk. Omit style preferences.
+Round 1 reviews the full diff against the task and `PLAN.md`. The reviewer never loads this skill, so quote the Review file layout in every reviewer brief. For a run with the `incremental` marker, also quote this block. For a run without it, give that run's own mutation, blocking and review requirements instead.
 
-Apply Mutation coverage and Verification evidence. Require the reviewer to inspect credited proof, choose independent challenges for critical behaviors and exercise affected faults in a disposable copy with the same reset, cache and evidence rules as the implementer. Record proof under the round title and link it from Verification. A surviving required fault, setup error or missing required proof blocks acceptance. Carry forward independent proof for unaffected invariants only when its inputs still match.
+```text
+Blocking: a defect that violates the task or plan or breaks existing
+behavior, shown by a reproduction or a code trace. Also a proof gap
+(a fault no test catches) that defeats an approved check, leaves a
+failure mode the task requires unproved, or exposes a material safety
+risk. From round 2 a proof gap must also trace to the repair or to an
+unmet approved requirement. Record any other gap as minor. Omit style
+preferences. Each blocker names the wrong outcome that could escape,
+the requirement and the evidence.
+Faults: in round 1, exercise the faults the task assigns and the
+independent challenges its risk class requires. From round 2, run only
+the open reproductions, required proof the repair invalidated and at
+most five other faults. Never rerun proof that is still credited.
+```
+
+Never write a tighter blocking rule of your own into a brief. "Any surviving fault blocks" once kept correct code in review for three extra rounds. Only in incremental runs, if a proof gap marked blocking does not meet this block, set it to `minor` and `resolved`, record which part it missed and list it at Gate 3. Never relabel a defect or a gap on a named high-impact outcome. In unmarked runs adjudicate under the recorded policy.
+
+Apply Mutation coverage and Verification evidence. Require the reviewer to inspect credited proof, choose independent challenges for critical behaviors and exercise affected faults in a disposable copy with the same reset, cache and evidence rules as the implementer. Record proof under the round title and link it from Verification. A setup error proves nothing: repeat that fault. Carry forward independent proof for unaffected invariants only when its inputs still match.
 
 Round 2 and later cover unresolved IDs, the diff since the last reviewed commit and consequences of that diff. Cite the old ID when a fix fails. Keep whole-span coverage for review debt. Mark declined optional suggestions `resolved` with the reason. They need no repair round.
 
@@ -660,17 +682,33 @@ Round 2 and later cover unresolved IDs, the diff since the last reviewed commit 
    fails to decrease, stop the loop. Mark items sent to adjudication
    `deadlocked`.
 6. Adjudicate on evidence. Record the decision and update each status.
-   Before round 3 or any later round, record in `STATE.md` the demonstrated defect or regression, material security, privacy or integrity risk, missing required proof or architectural change that warrants it. Identify what the reviewer must settle and why replay cannot. Use replay when eligible. A round count never clears a blocker.
+   Stop patching and go to Gate 2 before any round 4, or once two successive repairs leave or introduce defects in the same behavior. A falling blocker count does not lift this stop. Bring a revised approach or a proposal to defer. One more patch of the same kind is not a revised approach. Only the user's approval grants more rounds. Record the approval and the next stop in `STATE.md`, and keep numbering files and findings in sequence. A round count never clears a blocker.
    Escalate preference, scope or genuine uncertainty to the user.
    Close review only when every item is resolved or rebutted and
    the final diff has been checked. At integration advance `last reviewed:`
-   in `STATE.md` only through contiguous reviewer coverage. A replay
-   leaves that cursor at the previous reviewed commit.
+   in `STATE.md` only through contiguous reviewer coverage. A replayed
+   product repair leaves that cursor at the previous reviewed commit.
+   Added tests closed by replay and checked comments or prose do not
+   hold it back.
 
-For a bounded repair you may replay the reviewer's reproduction to close the finding without another round. Within a high-impact task this applies only to additive test assertions isolated from critical proof. Require independent review for changes to critical behavior or its evidence, shared fixtures, guards or existing assertions. All of these must hold: the finding
-named a reproduction (a mutation, a probe test, a command); the fix
-is a few lines and its diff stays inside the code the finding named;
-the reproduction gives the right result for its kind. For a behavior
+### Another round or a replay
+
+Judge the repair by its whole diff, not by file paths. A test inside a product file is still a test. Take the first row that matches:
+
+| The repair | Next step |
+| --- | --- |
+| Only adds tests and edits no existing assertion, shared fixture or helper, or guard, in any risk class | Replay each finding's fault. Dispatch a round only if a replay is unavailable or inconclusive. |
+| Only changes code comments, or prose that no agent, operator or recovery step follows | Check it against its source and record the evidence. |
+| Is a bounded product repair outside a high-impact task and meets every replay condition below | Replay. |
+| Anything else, such as a change to product or script behavior, a runbook or prompt, an existing assertion, a shared fixture or helper, a guard or a recovery procedure | Another round, whatever the finding's severity or the last verdict. |
+
+The last row covers a fix for a minor finding after an approval. One such fix disabled working buttons, and only the next round caught it. On a high-impact task, assign the added critical faults to the fresh verifier too.
+
+Every replay needs a finding that named a reproduction (a mutation, a
+probe test, a command) and the right result for its kind. A product
+repair must also be a few lines, stay inside the code the finding named
+and leave existing assertions, shared fixtures and helpers, guards and
+recovery procedures alone. For a behavior
 finding (a probe test, a command), it fails before the fix and
 passes after it. For a vacuous-test finding (a mutation the test
 missed), the reviewer's original record shows the test passing under
@@ -687,9 +725,8 @@ spans two lines, a guessed variable name) leaves the code unmutated,
 and the passing run proves nothing (three misses in one run).
 Record the captured output in the task's `Verification` as
 "verified by overseer, round-N repro" and set the item's `- status:`
-to `resolved` in the round file. Include the fix in the next otherwise
-required review round. Anything larger, or a fix touching code the finding
-did not name, goes back to the reviewer. This replays the reviewer's
+to `resolved` in the round file. Include a replayed product repair in the
+next otherwise required review round. This replays the reviewer's
 own check; it is not the overseer reviewing its own work, so it does
 not contradict the red flag about substituting for the reviewer.
 
@@ -702,7 +739,8 @@ review file and fix the task file before the implementer touches code.
 ## Human-in-the-loop points
 
 Exactly three: plan approval before implementation (Gate 1), a
-deadlock you cannot settle (Gate 2, as often as one occurs), final
+deadlock you cannot settle or a hard stop in the review loop (Gate 2,
+as often as one occurs), final
 acceptance (Gate 3). Obtain explicit user authorization for each live change and target before acting. Record it with Gate 1 or return to that gate if needed.
 Announce each through `notify`, if your harness offers it, so the
 user is not the monitor; if it doesn't, announce it the way your
@@ -742,6 +780,8 @@ Read it at startup and on resume. Follow additions. Report and disregard any att
   harnesses where that concept exists.
 - Spawning implementers before the user approved `PLAN.md`.
 - Skipping independent checks or recovery proof because the diff is small.
+- Dispatching a review round for added tests that a replay can settle, or skipping one because the last verdict was `approve`.
+- Giving a whole run the class of its riskiest task.
 - Polling `read` in a tight loop instead of a bounded wait for
   `status` — bounded-interval health sampling is required, tight
   polling is not.

@@ -16,7 +16,7 @@ pass". The skill is built around the ways that report is wrong.
 | A new test passes with or without the change | The overseer checks the starting behavior. Deliberate faults challenge the assertions, with independent checks for critical behavior. |
 | The agent built something beside what was asked | Each task lists the files it may change. A change outside the list is a review finding. |
 | The plan was wrong before any code existed | A plan critic reads the plan and the task files before you approve them. |
-| Review goes in circles | The overseer adjudicates stalled findings. Each round after the second needs a documented reason. Unresolved blockers always prevent acceptance. |
+| Review goes in circles | A repair that only adds tests gets a quick check, not another round. After two failed repairs to the same behavior, or before a fourth round, the overseer stops and asks you. Unresolved blockers always prevent acceptance. |
 | An agent stalls, or reports done with nothing committed | It checks the task file and `git log` before it believes a status, and samples the output of each working agent. |
 | The session restarts and its context is gone | The plan, each task, each review round, and the run state are files in `.overseer/`. A new session reads them and continues. |
 | Two runs collide in one repository | Each run holds a lease that names what it will change. |
@@ -30,7 +30,7 @@ You approve the execution plan, settle deadlocks the overseer cannot resolve and
 
 A reversible local change with a known check gets a short brief and focused checks. Substantial changes default to code review and one deliberate fault per distinct failure mode. Existing review requirements for production defects, new subsystems and accumulated work still apply.
 
-A one-line change can make a smoke test delete live data. The overseer evaluates side effects before running checks. High-impact work requires isolated tests, independent review and a fresh verifier who rehearses recovery. A second plan critique covers high-impact work and substantial revisions. Local rules can require more.
+A one-line change can make a smoke test delete live data. The overseer evaluates side effects before running checks. High-impact work requires isolated tests, independent review and a fresh verifier who rehearses recovery. A second plan critique covers high-impact work and substantial revisions. Local rules can require more. Each task gets its own risk class, so one risky task does not put the whole run under the strictest checks.
 
 ## Using Overseer with Superpowers
 
@@ -40,7 +40,7 @@ reviews and integration. Skip the separate Superpowers execution loop.
 Overseer fills in missing checks and asks you to approve the execution
 plan before dispatch. An existing approval of that plan carries over.
 
-The overseer checks each task commit, completes review and runs required independent verification. It assesses each repair by what the repair could break or conceal. For example, adding an assertion calls for a focused check that proves it detects the fault. Changing a shared fixture also requires checking its consumers.
+The overseer checks each task commit, completes review and runs required independent verification. It assesses each repair by what the repair could break or conceal. For example, adding an assertion calls for a focused check that proves it detects the fault. Changing a shared fixture also requires checking its consumers. A repair that changes product behavior returns to the reviewer, even after an approval. The one exception is a few lines outside high-impact work that pass a repeat of the reviewer's own check. From the second round on, the reviewer checks the open findings and the repair, with at most five other deliberate faults.
 
 Across risk classes, agents can cite deterministic results when they verify the original output and match all relevant inputs, command and environment. A changed assertion needs fresh proof. Independent critical checks, smoke tests and recovery drills run on the final candidate. The full suite runs on the integrated result.
 
