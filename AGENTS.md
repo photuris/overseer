@@ -25,6 +25,9 @@ directly.
   before it writes a task file. A rule that applies to every task
   stays in `SKILL.md`. A new rule for one kind of task goes here, in
   the group it fits.
+- `resources/prototype.md` — the rules for a prototype, read only when
+  the user asks for one or the work touches an open one. A rule about
+  prototypes goes here. `SKILL.md` keeps only the pointers to it.
 - `resources/t3.md` — the T3 Code driver. Unlike `tmux.md` and
   `herdr.md`, it uses no CLI: the overseer runs as a T3 thread and
   calls T3's orchestrator MCP tools directly.

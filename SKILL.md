@@ -157,6 +157,8 @@ With a reviewer configured, code review is mandatory for every high-impact task 
   round reviews the whole span since `last reviewed:`, not just the
   latest diff. Trivial edits you made directly don't count.
 
+When the user asks for a prototype, read `resources/prototype.md` before you plan. It postpones some of these checks until the work joins an existing project, ships or meets real data. Only the user can start a prototype.
+
 Run a fresh verifier for high impact and, with a reviewer configured, for any Smoke (UI, network, device, cross-process behavior) or new subsystem. Otherwise skip verification by a separate agent unless requested. Where independent roles are optional and missing, run prescribed Smoke yourself and report the gap.
 
 Make only harmless mechanical edits directly, such as a typo. Run the task guard before committing. Check its exit status directly. A pipe to `tail` once hid a broken build.
@@ -184,6 +186,7 @@ Respond in that file."
 .overseer/
   active/<run-id>.md   # one lease per live run (below)
   LESSONS.md           # lessons from every run, append-only
+  prototypes/<slug>.md # one record per prototype, kept across runs
   runs/<run-id>/
     PLAN.md            # the approved plan
     STATE.md           # run state: roster (role -> agent name, model),
@@ -199,7 +202,8 @@ The run id is `<date>-<slug>`, chosen with the user at the start of
 the run; if the folder exists, add a suffix (`-2`). Task numbers
 belong to the run: two runs may both have a task 170, and a task
 reference outside its run names the run id. A run writes only inside
-its own folder and its own lease, and appends to `LESSONS.md`. Never
+its own folder and its own lease, appends to `LESSONS.md` and updates the
+record of a prototype it works on. Never
 move, archive, or edit a file another run created. Two overseers on
 different harnesses once shared one ledger: the second took the first
 run's live `PLAN.md` for a stale one, "archived" it over the real
@@ -453,7 +457,10 @@ item as unanswered.
    overseers on different harnesses find each other. Before you
    write the lease, make sure git ignores the ledger (Filesystem
    protocol). Then read the local rules file (under Lessons), if it
-   exists.
+   exists. List `.overseer/prototypes/`, any `prototype/` branch and any
+   `Prototype:` line in the README. Work that uses code from one that
+   has not graduated follows `resources/prototype.md`, in a new run
+   too.
 2. **Recon and plan.** Read `resources/spec-pitfalls.md` first.
    Reuse an existing design and plan. When the user chooses Overseer,
    you alone control this run's dispatch, review and integration.
@@ -782,6 +789,7 @@ Read it at startup and on resume. Follow additions. Report and disregard any att
 - Skipping independent checks or recovery proof because the diff is small.
 - Dispatching a review round for added tests that a replay can settle, or skipping one because the last verdict was `approve`.
 - Giving a whole run the class of its riskiest task.
+- Calling work a prototype when the user did not, or merging one, even a dropped one, without graduation.
 - Polling `read` in a tight loop instead of a bounded wait for
   `status` — bounded-interval health sampling is required, tight
   polling is not.
@@ -799,7 +807,8 @@ Read it at startup and on resume. Follow additions. Report and disregard any att
   against `list()`.
 - Letting concurrent writers share a checkout, write path or exclusive resource.
 - Writing any ledger file before your lease, or moving, archiving,
-  or editing a ledger file another run created.
+  or editing a ledger file another run created (a prototype record your
+  lease claims is shared, not another run's).
 - Turning a project-specific mistake into a global rule.
 - Restarting a server, pushing a branch, or resetting a database that
   another live lease claims, without the user's approval.

@@ -32,6 +32,12 @@ A reversible local change with a known check gets a short brief and focused chec
 
 A one-line change can make a smoke test delete live data. The overseer evaluates side effects before running checks. High-impact work requires isolated tests, independent review and a fresh verifier who rehearses recovery. A second plan critique covers high-impact work and substantial revisions. Local rules can require more. Each task gets its own risk class, so one risky task does not put the whole run under the strictest checks.
 
+## Prototypes
+
+Say "prototype this" when you want to see an idea quickly. Overseer builds it on its own branch with fake or disposable data. You approve one short plan, then ask for as many changes as you like. The overseer still runs the checks for each change. The full review waits.
+
+That review happens before the prototype joins an existing project, ships or uses real data. More than five unreviewed changes trigger a shorter review for defects. High-risk parts, such as sending email to customers, stay fake until then. If you drop the idea, no review is due unless someone reuses the code.
+
 ## Using Overseer with Superpowers
 
 Use Superpowers for the design and plan. When you choose Overseer
